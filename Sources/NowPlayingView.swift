@@ -63,7 +63,7 @@ struct NowPlayingView: View {
                     Button { player.toggle() } label: {
                         Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                             .font(.system(size: 58))
-                            .foregroundStyle(.musicRed)
+                            .foregroundStyle(Color.musicRed)
                     }
                     Button { player.skip(15) } label: {
                         Image(systemName: "goforward.15").font(.title2)
@@ -80,7 +80,7 @@ struct NowPlayingView: View {
                         Text("Скорость воспроизведения")
                         Spacer()
                         Text(String(format: "%.2f×", player.speed))
-                            .foregroundStyle(.musicRed)
+                            .foregroundStyle(Color.musicRed)
                         Image(systemName: "chevron.right")
                             .font(.caption)
                             .foregroundStyle(.secondary)

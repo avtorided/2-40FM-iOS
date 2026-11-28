@@ -20,7 +20,7 @@ struct ListenNowView: View {
                                     .foregroundStyle(.secondary)
                                 Text(String(format: "Скорость %.2f×", player.speed))
                                     .font(.caption)
-                                    .foregroundStyle(.musicRed)
+                                    .foregroundStyle(Color.musicRed)
                             }
                             Spacer()
                         }
