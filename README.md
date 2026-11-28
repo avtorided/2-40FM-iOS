@@ -1,71 +1,50 @@
-# 2:40 FM — каркас iOS-плеера
+# 2:40 FM — iOS-плеер в стиле Apple Music
 
-Параметры: deployment target **iOS 16.0**, Xcode **26.6** (iOS 26.5 SDK), Swift language mode **5**, version **38.1**, build **1**.
+Версия **38.1**, сборка **38.1.0.1** (иконка + перерисованный UI + шкала скорости).
+Deployment target **iOS 16.0**, Xcode **26.6** (iOS 26.5 SDK), Swift language mode **5**.
 
-## Как собрать
+> App Store разрешает в маркетинговой версии только три компонента, поэтому `38.1.0.1` — это **build number** (`CFBundleVersion`), а маркетинговая версия остаётся `38.1`.
 
-1. В Xcode 26.6 создай новый **iOS App** (SwiftUI, interface SwiftUI, lifecycle SwiftUI App).
-   - Bundle Identifier: свой, например `com.example.twofortyfm`.
-   - Deployment Target: `16.0`.
-   - Version `38.1`, Build `1`.
-   - Build Settings → Swift Language Version: **Swift 5**.
-2. Скопируй содержимое `Sources/` в проект (галочка «Copy items if needed»).
-3. В `Signing & Capabilities` выбери свой Team и provisioning profile, соответствующий bundle ID и типу сертификата.
-4. В `Info.plist` добавь ключи:
+## Что изменилось в 38.1.0.1
 
-```xml
-<key>UIFileSharingEnabled</key>
-<true/>
-<key>LSSupportsOpeningDocumentsInPlace</key>
-<true/>
-<key>UIBackgroundModes</key>
-<array>
-    <string>audio</string>
-</array>
-```
+- Папка приложения теперь **создаётся физически** при первом сканировании — иначе «Файлы» могли не показывать её в `Местоположения`.
+- UI перерисован под Apple Music: 4 вкладки (`Слушайте`, `Обзор`, `Поиск`, `Библиотека`), мини-плеер, полноэкранный «Сейчас играет», красный акцент.
+- Полноценная **шкала скорости**: числовое значение с двумя знаками (`0.92×`), шаг 1 %, кнопки `−/+`, пресеты `0.50/0.75/1.00/1.25/1.50/2.00` и подписи `0.5 / 1.0 / 1.5 / 2.0`.
+- Добавлена иконка `Sources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png` (1024×1024).
+- Резервный путь: кнопка `+` в «Библиотеке» открывает `.fileImporter` и копирует выбранные mp3 в Documents, если папку в «Файлах» найти не удалось.
 
-`UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace` делают Documents приложения видимой в «Файлы» → «Местоположения» → «2:40 FM».
+## Где искать папку в «Файлах»
 
-## Как добавлять треки
-
-Открой «Файлы» → «Мои файлы» → «Местоположения» → **2:40 FM** и скопируй туда `.mp3`. Перезапуск не нужен: список обновляется при `.task` и при возврате приложения в активное состояние (`scenePhase == .active`).
-
-Альтернатива: подключить iPhone к Mac и в Finder → «Файлы» приложения 2:40 FM перетащить mp3 прямо в Documents.
+**Файлы → Обзор (Browse) → Местоположения (Locations) → 2:40 FM** — прокрутите список вниз. Если папки нет, запустите приложение один раз (оно создаст Documents) и проверьте ещё раз. Альтернатива — кнопка `+` внутри приложения.
 
 ## Что внутри
 
-- `Library.swift` — рекурсивное сканирование Documents на `.mp3`, чтение названия/исполнителя/длительности через `AVAsset`.
-- `PlayerEngine.swift` — `AVAudioPlayer` с `enableRate = true`; скорость 0.5–2× меняет тон вместе со скоростью; фоновое воспроизведение, Lock Screen (`MPNowPlayingInfoCenter`) и play/pause (`MPRemoteCommandCenter`).
-- `ContentView.swift` — список треков, мини-плеер, слайдер скорости и перемотки.
+- `Library.swift` — создание Documents, рекурсивное сканирование `.mp3`, метаданные через `AVAsset`, импорт через `.fileImporter`.
+- `PlayerEngine.swift` — `AVAudioPlayer` с `enableRate = true`; тон меняется вместе со скоростью; фоновое аудио, Lock Screen, дистанционные команды.
+- `ContentView.swift`, `LibraryView.swift`, `ListenNowView.swift`, `BrowseView.swift`, `SearchView.swift` — интерфейс в стиле Apple Music.
+- `NowPlayingView.swift` — полноэкранный плеер с прогрессом, перемоткой на ±15 с и кнопкой скорости.
+- `SpeedView.swift` — шкала скорости с пресетами и шагом 1 %.
+- `Theme.swift` — акцентный цвет, генератор обложек, форматирование времени.
+
+## Сборка
+
+ Проект описывается в `project.yml` и собирается XcodeGen на macOS-раннере GitHub Actions (`.github/workflows/build-ios.yml`):
+
+1. Залить репозиторий на GitHub (публичный — macOS-раннеры бесплатные).
+2. Actions → **Build 2:40 FM IPA** → Run workflow (или пуш тега `v*`).
+3. Скачать артефакт `TwoFortyFM-unsigned-ipa`.
+
+Для локальной сборки: `xcodegen generate`, открыть `TwoFortyFM.xcodeproj` в Xcode 26.6, выбрать Team и подписать своим сертификатом.
+
+Ключи в сгенерированном Info.plist: `UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`, `UIBackgroundModes = audio`.
 
 ## Ограничения
 
-- Приложение видит только свою папку Documents. Автоматически сканировать произвольные папки в «Файлах» iOS не разрешает — для этого потребовался бы `.fileImporter` + security-scoped bookmark.
-- Формат только `.mp3` (фильтр по расширению).
-- Если метаданные в файле отсутствуют, в списке показывается имя файла.
+- Приложение видит только свою папку Documents; произвольные папки «Файлов» без выбора пользователем недоступны.
+- Формат только `.mp3`.
+- Если метаданных нет, показывается имя файла.
+- `CFBundleShortVersionString` — трёхкомпонентный по правилам App Store; `38.1.0.1` хранится в `CFBundleVersion`.
 
-## Проверка на iOS 27
+## Установка IPA
 
-Xcode 26.6 может не содержать DeviceSupport для iOS 27 — если дебаг на устройстве не запустится, скопируй соответствующую папку из Xcode 27 в `.../Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/DeviceSupport/`. Само приложение при этом бинарно совместимо и работает на iOS 27.
-
-## Сборка с Windows (без своего Mac)
-
-`project.yml` описывает Xcode-проект для XcodeGen, а `.github/workflows/build-ios.yml` собирает его на macOS-раннере GitHub Actions:
-
-1. Залей папку в публичный GitHub-репозиторий (публичный — раннеры бесплатные).
-2. Нажми **Actions → Build 2:40 FM IPA → Run workflow** (или запушь тег `v*`).
-3. Скачай артефакт `TwoFortyFM-unsigned-ipa`.
-
-Xcode для Windows не существует; Visual Studio 2026 умеет собирать iOS فقط через **Pair to Mac** и только проекты .NET MAUI/C#, так что наш SwiftUI-проект он не соберёт. GitHub Actions подходит: macOS-раннер делает компиляцию, а Windows только хранит код.
-
-### Установка IPA на iPhone с Windows
-
-iOS не принимает неподписанный код и не «переподписывает при установке» — подпись накладывается **на ПК до установки**. Для этого подходит Sideloadly (Windows):
-
-- поставить веб-версии iTunes и iCloud с сайта Apple (не из Microsoft Store);
-- подключить iPhone, доверить компьютер;
-- перетащить IPA в Sideloadly, ввести Apple ID, нажать Start;
-- на iPhone: «Настройки → Основные → VPN и управление устройствами» → доверить профиль, и включить «Режим разработчика» (iOS 16+).
-
-С бесплатным Apple ID подпись живёт 7 дней и лимит 3 приложения; с платным аккаунтом — до года. Если хочешь подписать именно своим сертификатом с 237 днями, лучше подписывать прямо при сборке на Mac/CI (нужны сам сертификат с приватным ключом `.p12` и matching provisioning profile) — так надёжнее, чем переподписывать готовый IPA.
-
+Готовый IPA без подписи нужно подписать перед установкой: Sideloadly (Windows, Apple ID) или подпись при сборке своим `.p12` + provisioning profile. На iOS 16+ включите «Режим разработчика» и доверьте профиль в «Настройки → Основные → VPN и управление устройствами».

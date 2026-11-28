@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import UniformTypeIdentifiers
 
 @MainActor
 final class Library: ObservableObject {
@@ -13,6 +14,13 @@ final class Library: ObservableObject {
 
     /// Полное пересканирование: все .mp3 внутри Documents (включая вложенные папки).
     func rescan() async {
+        // Папка должна существовать физически, иначе «Файлы» может не показать её в Locations.
+        try? FileManager.default.createDirectory(
+            at: documentsURL,
+            withIntermediateDirectories: true,
+            attributes: nil
+        )
+
         let files = collectMP3(in: documentsURL)
         var enriched: [Track] = []
         for track in files {
@@ -20,6 +28,20 @@ final class Library: ObservableObject {
         }
         tracks = enriched
         lastScan = Date()
+    }
+
+    /// Запасной путь: добавить mp3 через системный пикер, если папка в «Файлах» не находится.
+    func addMP3(from url: URL) async {
+        guard url.startAccessingSecurityScopedResource() else { return }
+        defer { url.stopAccessingSecurityScopedResource() }
+
+        let fm = FileManager.default
+        try? fm.createDirectory(at: documentsURL, withIntermediateDirectories: true, attributes: nil)
+        let destination = documentsURL.appendingPathComponent(url.lastPathComponent)
+        if !fm.fileExists(atPath: destination.path) {
+            try? fm.copyItem(at: url, to: destination)
+        }
+        await rescan()
     }
 
     private func collectMP3(in root: URL) -> [Track] {

@@ -16,7 +16,12 @@ struct Track: Identifiable, Hashable {
         self.title = self.fileName
     }
 
-    // Считаем трек одним и тем же, если совпадает путь к файлу.
+    /// Детерминированный оттенок для заглушки обложки — чтобы каждый трек выглядел одинаково при перезапуске.
+    var hue: Double {
+        let hash = fileName.unicodeScalars.reduce(0) { ($0 &* 31) &+ Int($1.value) }
+        return Double(abs(hash % 360)) / 360.0
+    }
+
     static func == (lhs: Track, rhs: Track) -> Bool { lhs.url == rhs.url }
 
     func hash(into hasher: inout Hasher) {

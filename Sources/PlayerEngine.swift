@@ -5,9 +5,10 @@ import Combine
 
 @MainActor
 final class PlayerEngine: ObservableObject {
-    // Тон привязан к скорости: AVAudioPlayer меняет pitch вместе с rate.
+    /// Тон привязан к скорости: AVAudioPlayer меняет pitch вместе с rate.
     @Published var speed: Float = 1.0 {
         didSet {
+            speed = min(2.0, max(0.5, speed))
             player?.rate = speed
             updateNowPlaying()
         }
@@ -62,6 +63,14 @@ final class PlayerEngine: ObservableObject {
         player.currentTime = value
         currentTime = value
         updateNowPlaying()
+    }
+
+    func skip(_ seconds: TimeInterval) {
+        seek(to: min(max(currentTime + seconds, 0), duration))
+    }
+
+    func nudgeSpeed(_ delta: Float) {
+        speed += delta
     }
 
     private func tick() {
