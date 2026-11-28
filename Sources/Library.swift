@@ -6,20 +6,15 @@ import UniformTypeIdentifiers
 final class Library: ObservableObject {
     @Published private(set) var tracks: [Track] = []
     @Published private(set) var lastScan: Date?
+    @Published var lastError: String?
 
     /// Своя папка приложения. При UIFileSharingEnabled = true она видна в «Файлы» → «Местоположения».
     var documentsURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
 
-    /// Полное пересканирование: все .mp3 внутри Documents (включая вложенные папки).
     func rescan() async {
-        // Папка должна существовать физически, иначе «Файлы» может не показать её в Locations.
-        try? FileManager.default.createDirectory(
-            at: documentsURL,
-            withIntermediateDirectories: true,
-            attributes: nil
-        )
+        prepareDocumentsFolderIfNeeded()
 
         let files = collectMP3(in: documentsURL)
         var enriched: [Track] = []
@@ -30,18 +25,54 @@ final class Library: ObservableObject {
         lastScan = Date()
     }
 
-    /// Запасной путь: добавить mp3 через системный пикер, если папка в «Файлах» не находится.
-    func addMP3(from url: URL) async {
-        guard url.startAccessingSecurityScopedResource() else { return }
-        defer { url.stopAccessingSecurityScopedResource() }
-
+    /// DTS Apple: папка приложения появляется в «Файлах», только если в Documents есть хотя бы один файл.
+    private func prepareDocumentsFolderIfNeeded() {
         let fm = FileManager.default
-        try? fm.createDirectory(at: documentsURL, withIntermediateDirectories: true, attributes: nil)
-        let destination = documentsURL.appendingPathComponent(url.lastPathComponent)
-        if !fm.fileExists(atPath: destination.path) {
-            try? fm.copyItem(at: url, to: destination)
+        do {
+            try fm.createDirectory(at: documentsURL, withIntermediateDirectories: true, attributes: nil)
+            let readme = documentsURL.appendingPathComponent("README.txt")
+            if !fm.fileExists(atPath: readme.path) {
+                let text = "2:40 FM\n\nПоложите сюда MP3-файлы — они появятся в библиотеке приложения.\nPut MP3 files here — they will appear in the 2:40 FM library.\n"
+                try text.write(to: readme, atomically: true, encoding: .utf8)
+            }
+        } catch {
+            lastError = "Не удалось подготовить папку: \(error.localizedDescription)"
         }
-        await rescan()
+    }
+
+    /// Импорт MP3-файлов или целой папки с MP3 из системного пикера.
+    func addMP3(from url: URL) async {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+        do {
+            var isDirectory: ObjCBool = false
+            FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
+
+            if isDirectory.boolValue {
+                for track in collectMP3(in: url) {
+                    try copyToDocuments(track.url)
+                }
+            } else {
+                guard url.pathExtension.lowercased() == "mp3" else {
+                    lastError = "Нужен MP3-файл или папка с MP3"
+                    return
+                }
+                try copyToDocuments(url)
+            }
+            await rescan()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    private func copyToDocuments(_ source: URL) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: documentsURL, withIntermediateDirectories: true, attributes: nil)
+        let destination = documentsURL.appendingPathComponent(source.lastPathComponent)
+        if !fm.fileExists(atPath: destination.path) {
+            try fm.copyItem(at: source, to: destination)
+        }
     }
 
     private func collectMP3(in root: URL) -> [Track] {
@@ -78,7 +109,7 @@ final class Library: ObservableObject {
                 }
             }
         } catch {
-            // Если метаданные не прочитались — остаётся имя файла.
+            // Имя файла остаётся запасным заголовком.
         }
         return result
     }

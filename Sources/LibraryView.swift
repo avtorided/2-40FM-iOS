@@ -70,7 +70,7 @@ struct LibraryView: View {
             }
             .fileImporter(
                 isPresented: $showImporter,
-                allowedContentTypes: [UTType.mp3],
+                allowedContentTypes: [UTType.mp3, UTType.folder],
                 allowsMultipleSelection: true
             ) { result in
                 guard case .success(let urls) = result else { return }
@@ -81,6 +81,17 @@ struct LibraryView: View {
             .task { await library.rescan() }
             .onChange(of: scenePhase) { phase in
                 if phase == .active { Task { await library.rescan() } }
+            }
+            .alert(
+                "Ошибка",
+                isPresented: Binding(
+                    get: { library.lastError != nil || player.lastError != nil },
+                    set: { if !$0 { library.lastError = nil; player.lastError = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(library.lastError ?? player.lastError ?? "")
             }
         }
     }

@@ -28,7 +28,7 @@ struct SpeedView: View {
                         Slider(
                             value: Binding(
                                 get: { player.speed },
-                                set: { player.speed = $0 }
+                                set: { player.setSpeed($0) }
                             ),
                             in: 0.5...2.0,
                             step: 0.01
@@ -56,7 +56,7 @@ struct SpeedView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 84))], spacing: 10) {
                         ForEach(presets, id: \.self) { value in
                             Button {
-                                player.speed = value
+                                player.setSpeed(value)
                             } label: {
                                 Text(String(format: "%.2f×", value))
                                     .font(.subheadline.weight(.semibold))

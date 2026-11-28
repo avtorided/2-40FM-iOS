@@ -6,17 +6,12 @@ import Combine
 @MainActor
 final class PlayerEngine: ObservableObject {
     /// Тон привязан к скорости: AVAudioPlayer меняет pitch вместе с rate.
-    @Published var speed: Float = 1.0 {
-        didSet {
-            speed = min(2.0, max(0.5, speed))
-            player?.rate = speed
-            updateNowPlaying()
-        }
-    }
+    @Published private(set) var speed: Float = 1.0
     @Published private(set) var isPlaying = false
     @Published private(set) var currentTime: TimeInterval = 0
     @Published private(set) var duration: TimeInterval = 0
     @Published private(set) var current: Track?
+    @Published var lastError: String?
 
     private var player: AVAudioPlayer?
     private var timer: AnyCancellable?
@@ -27,6 +22,24 @@ final class PlayerEngine: ObservableObject {
         timer = Timer.publish(every: 0.25, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in self?.tick() }
+    }
+
+    /// Единая точка изменения скорости: ограничиваем диапазон и не трогаем @Published из didSet.
+    func setSpeed(_ value: Float) {
+        let clamped = min(2.0, max(0.5, value))
+        guard abs(clamped - speed) > 0.0001 else { return }
+        speed = clamped
+        applyRate()
+    }
+
+    func nudgeSpeed(_ delta: Float) {
+        setSpeed(speed + delta)
+    }
+
+    private func applyRate() {
+        guard let player else { return }
+        player.rate = speed
+        updateNowPlaying()
     }
 
     func play(_ track: Track) {
@@ -40,8 +53,10 @@ final class PlayerEngine: ObservableObject {
             duration = p.duration
             currentTime = 0
             isPlaying = true
+            lastError = nil
             updateNowPlaying()
         } catch {
+            lastError = "Не удалось открыть трек: \(error.localizedDescription)"
             isPlaying = false
         }
     }
@@ -69,10 +84,6 @@ final class PlayerEngine: ObservableObject {
         seek(to: min(max(currentTime + seconds, 0), duration))
     }
 
-    func nudgeSpeed(_ delta: Float) {
-        speed += delta
-    }
-
     private func tick() {
         guard let player, player.isPlaying else { return }
         currentTime = player.currentTime
@@ -84,7 +95,7 @@ final class PlayerEngine: ObservableObject {
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
             try AVAudioSession.sharedInstance().setActive(true)
         } catch {
-            // Аудиосессию не удалось активировать — воспроизведение будет недоступно.
+            lastError = "Аудиосессия: \(error.localizedDescription)"
         }
     }
 
