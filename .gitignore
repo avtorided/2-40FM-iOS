@@ -5,4 +5,5 @@ DerivedData/
 *.ipa
 Payload/
 TwoFortyFM.xcodeproj/
+Generated/
 xcodebuild.log

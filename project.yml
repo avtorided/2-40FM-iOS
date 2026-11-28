@@ -23,6 +23,9 @@ targets:
       PRODUCT_BUNDLE_IDENTIFIER: com.example.twofortyfm
       CODE_SIGNING_ALLOWED: NO
     info:
+      # XcodeGen требует path даже при генерации Info.plist из properties.
+      # Сюда он записывает сгенерированный plist (не ссылка на существующий файл).
+      path: Generated/Info.plist
       properties:
         CFBundleDisplayName: "2:40 FM"
         CFBundleShortVersionString: "38.1"
