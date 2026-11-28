@@ -1,0 +1,50 @@
+name: Build 2:40 FM IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: macos-26
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Choose Xcode 26.6
+        run: |
+          ls /Applications | grep Xcode || true
+          if [ -d "/Applications/Xcode_26.6.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          fi
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Archive unsigned app
+        run: |
+          xcodebuild \
+            -project TwoFortyFM.xcodeproj \
+            -scheme TwoFortyFM \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/TwoFortyFM.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+
+      - name: Pack IPA
+        run: |
+          mkdir -p Payload
+          cp -R "$RUNNER_TEMP/TwoFortyFM.xcarchive/Products/Applications/TwoFortyFM.app" Payload/
+          zip -qry TwoFortyFM-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TwoFortyFM-unsigned-ipa
+          path: TwoFortyFM-unsigned.ipa

@@ -1,0 +1,8 @@
+.DS_Store
+DerivedData/
+.build/
+*.xcarchive
+*.ipa
+Payload/
+TwoFortyFM.xcodeproj/
+xcodebuild.log
