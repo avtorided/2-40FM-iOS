@@ -32,6 +32,7 @@ struct MetalVisualizerView: UIViewRepresentable {
 
         private let state: VisualizerState
         private let device: MTLDevice?
+        private let commandQueue: MTLCommandQueue?
         private let pipeline: MTLRenderPipelineState?
         private let vertexBuffer: MTLBuffer?
 
@@ -39,6 +40,7 @@ struct MetalVisualizerView: UIViewRepresentable {
             self.state = state
             let device = MTLCreateSystemDefaultDevice()
             self.device = device
+            self.commandQueue = device?.makeCommandQueue()
 
             var pipeline: MTLRenderPipelineState?
             if let device,
@@ -94,7 +96,7 @@ struct MetalVisualizerView: UIViewRepresentable {
                 memcpy(buffer.contents(), raw.baseAddress, vertices.count * MemoryLayout<Vertex>.stride)
             }
 
-            guard let commandBuffer = view.commandQueue?.makeCommandBuffer(),
+            guard let commandBuffer = commandQueue?.makeCommandBuffer(),
                   let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
             encoder.setRenderPipelineState(pipeline)
             encoder.setVertexBuffer(buffer, offset: 0, index: 0)
