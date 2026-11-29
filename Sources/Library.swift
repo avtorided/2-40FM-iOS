@@ -9,6 +9,7 @@ final class Library: ObservableObject {
     @Published private(set) var tracks: [Track] = []
     @Published private(set) var lastScan: Date?
     @Published var lastError: String?
+    private var isScanning = false
 
     /// Своя папка приложения. При UIFileSharingEnabled = true она видна в «Файлы» → «Местоположения».
     var documentsURL: URL {
@@ -16,6 +17,10 @@ final class Library: ObservableObject {
     }
 
     func rescan() async {
+        guard !isScanning else { return }
+        isScanning = true
+        defer { isScanning = false }
+
         prepareDocumentsFolderIfNeeded()
 
         let files = collectMP3(in: documentsURL)
@@ -126,13 +131,9 @@ final class Library: ObservableObject {
                         result.artworkData = data
                         image = UIImage(data: data)
                     }
-                    if let image, let ci = CIImage(image: image) {
-                        let blurred = ci.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 22])
-                        let context = CIContext()
-                        if let cg = context.createCGImage(blurred, from: ci.extent) {
-                            result.blurredArtworkData = UIImage(cgImage: cg).pngData()
-                        }
-                    }
+                    // Размытие считается лениво только для текущего трека (в PlayerEngine),
+                    // чтобы не держать в памяти PNG на каждую песню библиотеки.
+                    _ = image
                 }
             }
         } catch {

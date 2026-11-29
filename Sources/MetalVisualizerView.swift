@@ -37,6 +37,7 @@ struct MetalVisualizerView: UIViewRepresentable {
         private let pipeline: MTLRenderPipelineState?
         private let vertexBuffer: MTLBuffer?
         private let uniformBuffer: MTLBuffer?
+        private var smoothed: [Float] = Array(repeating: 0.05, count: 6)
 
         init(state: VisualizerState) {
             self.state = state
@@ -80,12 +81,16 @@ struct MetalVisualizerView: UIViewRepresentable {
             let width = max(view.bounds.width, 1)
             let height = max(view.bounds.height, 1)
             let levels = state.levels
+            for i in 0..<6 {
+                let target = i < levels.count ? levels[i] : 0.05
+                smoothed[i] += (target - smoothed[i]) * 0.35
+            }
             let barWidth: CGFloat = 4
             var vertices: [Vertex] = []
             vertices.reserveCapacity(24)
 
             for index in 0..<6 {
-                let level = index < levels.count ? levels[index] : 0.05
+                let level = smoothed[index]
                 let half = max(2, min(height / 2, height / 2 * CGFloat(level)))
                 let centerX = (CGFloat(index) + 0.5) * width / 6
                 let x0 = Float((centerX - barWidth / 2) / width * 2 - 1)

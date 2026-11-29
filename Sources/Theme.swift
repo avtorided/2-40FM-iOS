@@ -47,27 +47,26 @@ struct ArtworkView: View {
 }
 
 struct ArtworkBackgroundView: View {
-    let track: Track?
+    let data: Data?
+    let hue: Double
 
     var body: some View {
         Group {
-            if let data = track?.blurredArtworkData ?? track?.artworkData, let image = UIImage(data: data) {
+            if let data, let image = UIImage(data: data) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
                     .opacity(0.4)
                     .scaleEffect(1.2)
-            } else if let track {
+            } else {
                 LinearGradient(
-                    colors: [Color(hue: track.hue, saturation: 0.7, brightness: 0.6),
-                             Color(hue: (track.hue + 0.4).truncatingRemainder(dividingBy: 1), saturation: 0.6, brightness: 0.3)],
+                    colors: [Color(hue: hue, saturation: 0.7, brightness: 0.6),
+                             Color(hue: (hue + 0.4).truncatingRemainder(dividingBy: 1), saturation: 0.6, brightness: 0.3)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
                 .blur(radius: 30)
                 .opacity(0.35)
-            } else {
-                Color.clear
             }
         }
         .ignoresSafeArea()

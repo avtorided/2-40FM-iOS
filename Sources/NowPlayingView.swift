@@ -19,8 +19,11 @@ struct NowPlayingView: View {
                 endPoint: .bottom
             )
             .ignoresSafeArea()
-            ArtworkBackgroundView(track: player.current)
-                .opacity(0.5)
+            ArtworkBackgroundView(
+                data: player.blurredArtworkData ?? player.current?.artworkData,
+                hue: player.current?.hue ?? 0.98
+            )
+            .opacity(0.5)
 
             ScrollView {
                 VStack(spacing: 16) {
@@ -30,7 +33,7 @@ struct NowPlayingView: View {
                         }
                         .buttonStyle(.borderless)
                         Spacer()
-                        Text("2:40 FM v38.1.0.11")
+                        Text("2:40 FM v38.1.0.12")
                             .font(.headline)
                             .foregroundStyle(.white.opacity(0.8))
                         Spacer()
@@ -73,6 +76,8 @@ struct NowPlayingView: View {
                             MetalVisualizerView(state: player.visualizer, height: 20)
                                 .frame(width: 40, height: 20, alignment: .center)
                         }
+                        .frame(maxWidth: .infinity)
+                        .clipped()
                         .padding(.horizontal, 4)
 
                         Text("\(formatTime(player.duration)) • \(player.audioInfo)")

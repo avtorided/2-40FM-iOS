@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import AudioToolbox
+import CoreImage
 import MediaPlayer
 import UIKit
 import Combine
@@ -27,6 +28,7 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var duration: TimeInterval = 0
     @Published private(set) var current: Track?
     @Published private(set) var audioInfo = "MP3"
+    @Published private(set) var blurredArtworkData: Data?
     let visualizer = VisualizerState()
     @Published private(set) var playlistIndex = 0
     @Published private(set) var playlistCount = 0
@@ -55,6 +57,8 @@ final class PlayerEngine: ObservableObject {
     private var engineStarted = false
     private var wasPlayingBeforeInterruption = false
     private var lastReportedSecond = -1
+    private var lastSampleTime: AVAudioFramePosition = -1
+    private var stalledTicks = 0
     private let levelBox = LevelBox()
     private var timer: AnyCancellable?
     private var fastTimer: AnyCancellable?
@@ -95,18 +99,18 @@ final class PlayerEngine: ObservableObject {
 
         // FFT-визуализатор: обновляем levels не чаще 10 раз в секунду.
         let box = levelBox
-        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 512, format: nil) { [weak self, weak box] buffer, _ in
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 256, format: nil) { [weak self, weak box] buffer, _ in
             guard let box, let data = buffer.floatChannelData?[0] else { return }
             let now = Date().timeIntervalSince1970
             // Возвращаем 60 FPS: батарею съедал не визуализатор, а лавина импорта.
-            guard now - box.lastUpdate > 1.0 / 60 else { return }
+            guard now - box.lastUpdate > 1.0 / 30 else { return }
             box.lastUpdate = now
 
-            let count = min(Int(buffer.frameLength), 512)
+            let count = min(Int(buffer.frameLength), 256)
             let samples = (0..<count).map { data[$0] }
             let magnitudes = FFT.magnitudes(samples)
             let peak = magnitudes.max() ?? 1
-            let bands = [(1, 3), (4, 10), (11, 30), (31, 80), (81, 200), (201, 600)]
+            let bands = [(1, 2), (3, 4), (5, 7), (8, 12), (13, 20), (21, 45)]
             let values: [Float] = bands.map { lower, upper in
                 let top = min(upper, magnitudes.count - 1)
                 guard top >= lower else { return 0.05 }
@@ -146,6 +150,13 @@ final class PlayerEngine: ObservableObject {
                     self.playerNode.play()
                 }
                 self.wasPlayingBeforeInterruption = false
+                // Маршрут может переключиться чуть позже — повторяем через 0.5 и 1.5 с.
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    if self.isPlaying && !self.playerNode.isPlaying { self.playerNode.play() }
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    if self.isPlaying && !self.playerNode.isPlaying { self.recoverPlayback() }
+                }
             }
         }
 
@@ -284,6 +295,7 @@ final class PlayerEngine: ObservableObject {
             currentTime = 0
             lastReportedSecond = -1
             lastError = nil
+            prepareBlurredArtwork(for: track)
             refreshPlaylistInfo()
             updateNowPlaying()
         } catch {
@@ -349,10 +361,23 @@ final class PlayerEngine: ObservableObject {
     }
 
     private func tick() {
-        guard let file, playerNode.isPlaying else { return }
+        guard let file, isPlaying else { return }
+        if !playerNode.isPlaying {
+            stalledTicks += 1
+            if stalledTicks >= 4 { recoverPlayback() }
+            return
+        }
         guard let nodeTime = playerNode.lastRenderTime,
               let playerTime = playerNode.playerTime(forNodeTime: nodeTime) else { return }
-        let elapsed = seekOffset + Double(playerTime.sampleTime) / file.processingFormat.sampleRate
+        let sample = playerTime.sampleTime
+        if sample == lastSampleTime {
+            stalledTicks += 1
+            if stalledTicks >= 6 { recoverPlayback() }
+        } else {
+            stalledTicks = 0
+            lastSampleTime = sample
+        }
+        let elapsed = seekOffset + Double(sample) / file.processingFormat.sampleRate
         currentTime = min(max(elapsed, 0), duration)
 
         if duration > 0, currentTime >= duration - 0.2 {
@@ -375,6 +400,26 @@ final class PlayerEngine: ObservableObject {
         }
     }
 
+    /// Самовосстановление после потери аудиомаршрута — вместо ручного play/pause.
+    private func recoverPlayback() {
+        guard let file, isPlaying else { return }
+        let saved = currentTime
+        stalledTicks = 0
+        playerNode.stop()
+        ensureEngineRunning()
+        let sampleRate = file.processingFormat.sampleRate
+        let startFrame = AVAudioFramePosition(saved * sampleRate)
+        if startFrame < file.length {
+            playerNode.scheduleSegment(
+                file,
+                startingFrame: startFrame,
+                frameCount: AVAudioFrameCount(file.length - startFrame),
+                at: nil
+            )
+        }
+        playerNode.play()
+    }
+
     private func makeInfo(for track: Track, sampleRate: Double) -> String {
         let rate = bitrateKilobits(of: track.url) ?? 0
         return String(format: "%@ • %d кБит/с • %.1f кГц",
@@ -392,6 +437,19 @@ final class PlayerEngine: ObservableObject {
         var size = UInt32(MemoryLayout<UInt32>.size)
         guard AudioFileGetProperty(fileID, kAudioFilePropertyBitRate, &size, &bitrate) == noErr else { return nil }
         return Int(bitrate) / 1000
+    }
+
+    private func prepareBlurredArtwork(for track: Track) {
+        blurredArtworkData = nil
+        guard let data = track.artworkData else { return }
+        Task.detached(priority: .utility) {
+            guard let image = UIImage(data: data), let ci = CIImage(image: image) else { return }
+            let blurred = ci.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 22])
+            let context = CIContext()
+            guard let cg = context.createCGImage(blurred, from: ci.extent) else { return }
+            let png = UIImage(cgImage: cg).pngData()
+            await MainActor.run { self.blurredArtworkData = png }
+        }
     }
 
     private func configureSession() {
