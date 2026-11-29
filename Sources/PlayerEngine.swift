@@ -84,7 +84,7 @@ final class PlayerEngine: ObservableObject {
                 let average = (lower...top).reduce(Float(0)) { $0 + magnitudes[$1] } / Float(top - lower + 1)
                 return min(1, max(0.05, average / max(peak, 0.0001) * 1.8))
             }
-            DispatchQueue.main.async { self.levels = values }
+            DispatchQueue.main.async { self?.levels = values }
         }
     }
 
