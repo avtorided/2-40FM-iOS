@@ -94,12 +94,12 @@ struct MetalVisualizerView: UIViewRepresentable {
                 memcpy(buffer.contents(), raw.baseAddress, vertices.count * MemoryLayout<Vertex>.stride)
             }
 
-            guard let commandBuffer = view.currentCommandQueue?.makeCommandBuffer(),
+            guard let commandBuffer = view.commandQueue?.makeCommandBuffer(),
                   let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
             encoder.setRenderPipelineState(pipeline)
             encoder.setVertexBuffer(buffer, offset: 0, index: 0)
             for index in 0..<6 {
-                encoder.drawPrimitives(type: .triangleStrip, vertexStart: index * 4, vertexCount: 4)
+                encoder.drawPrimitives(type: MTLPrimitiveType.triangleStrip, vertexStart: index * 4, vertexCount: 4)
             }
             encoder.endEncoding()
             commandBuffer.present(drawable)
