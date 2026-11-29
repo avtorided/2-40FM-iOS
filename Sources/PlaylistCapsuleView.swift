@@ -10,9 +10,13 @@ struct PlaylistCapsuleView: View {
             VStack(spacing: 2) {
                 Text("\(player.playlistIndex)/\(player.playlistCount) • \(player.clock.playlistPercent) % • -\(formatTime(player.clock.playlistRemaining))")
                     .font(.caption2.weight(.semibold))
-                Text("Следующий трек: \(player.nextTrackTitle)")
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.8))
+                MarqueeText(
+                    text: "Следующий трек: \(player.nextTrackTitle)",
+                    font: .caption2,
+                    color: .white.opacity(0.8)
+                )
+                .frame(maxWidth: .infinity)
+                .layoutPriority(1)
             }
             .frame(maxWidth: .infinity)
             .multilineTextAlignment(.center)

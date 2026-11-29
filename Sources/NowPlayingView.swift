@@ -29,7 +29,7 @@ struct NowPlayingView: View {
                     }
                     .buttonStyle(.borderless)
                     Spacer()
-                    Text("2:40 FM v38.1.0.14")
+                    Text("2:40 FM v38.1.0.15")
                         .font(.headline)
                         .foregroundStyle(.white.opacity(0.8))
                     Spacer()
@@ -110,24 +110,24 @@ struct NowPlayingView: View {
                     .frame(height: 24)
 
                     HStack(spacing: 0) {
-                        Button { } label: { Image(systemName: "shuffle").font(.title2) }
-                        Button { player.previous() } label: { Image(systemName: "backward.fill").font(.title2) }
+                        Button { } label: { Image(systemName: "shuffle").font(.system(size: 32)) }
+                        Button { player.previous() } label: { Image(systemName: "backward.fill").font(.system(size: 34)) }
                         Button { player.toggle() } label: {
                             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 36))
+                                .font(.system(size: 48))
                         }
-                        Button { player.next() } label: { Image(systemName: "forward.fill").font(.title2) }
+                        Button { player.next() } label: { Image(systemName: "forward.fill").font(.system(size: 34)) }
                         Button { player.cycleRepeat() } label: {
                             Image(systemName: player.repeatMode == .one ? "repeat.1" : "repeat")
-                                .font(.title2)
+                                .font(.system(size: 32))
                                 .opacity(player.repeatMode == .off ? 0.7 : 1)
                         }
                     }
                     .buttonStyle(.borderless)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 60)
-                    .padding(.horizontal, 16)
+                    .frame(height: 92)
+                    .padding(.horizontal, 8)
                 } else {
                     Spacer()
                     Text("Выбери трек в библиотеке")
