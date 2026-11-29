@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import AudioToolbox
 import MediaPlayer
 import UIKit
 import Combine
@@ -26,7 +27,11 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var duration: TimeInterval = 0
     @Published private(set) var current: Track?
     @Published private(set) var audioInfo = "MP3"
-    @Published private(set) var levels: [Float] = Array(repeating: 0.05, count: 6)
+    let visualizer = VisualizerState()
+    @Published private(set) var playlistIndex = 0
+    @Published private(set) var playlistCount = 0
+    @Published private(set) var playlistRemaining: TimeInterval = 0
+    @Published private(set) var nextTrackTitle = "—"
     @Published var repeatMode: RepeatMode = .off
     @Published var cardTheme: CardTheme {
         didSet { UserDefaults.standard.set(cardTheme.rawValue, forKey: "cardTheme") }
@@ -98,7 +103,7 @@ final class PlayerEngine: ObservableObject {
                 let average = (lower...top).reduce(Float(0)) { $0 + magnitudes[$1] } / Float(top - lower + 1)
                 return min(1, max(0.05, average / max(peak, 0.0001) * 1.8))
             }
-            DispatchQueue.main.async { self?.levels = values }
+            DispatchQueue.main.async { self?.visualizer.levels = values }
         }
     }
 
@@ -127,9 +132,8 @@ final class PlayerEngine: ObservableObject {
                 guard let self else { return }
                 // НЕ вызываем setCategory/setActive здесь — это порождает новое route change и вешает main thread.
                 self.ensureEngineRunning()
-                if self.wasPlayingBeforeInterruption && !self.playerNode.isPlaying {
+                if self.isPlaying && !self.playerNode.isPlaying {
                     self.playerNode.play()
-                    self.isPlaying = true
                 }
                 self.wasPlayingBeforeInterruption = false
             }
@@ -198,6 +202,23 @@ final class PlayerEngine: ObservableObject {
 
     func setPlaylist(_ tracks: [Track]) {
         playlist = tracks
+        refreshPlaylistInfo()
+    }
+
+    private func refreshPlaylistInfo() {
+        guard !playlist.isEmpty, let current else {
+            playlistIndex = 0
+            playlistCount = playlist.count
+            playlistRemaining = 0
+            nextTrackTitle = "—"
+            return
+        }
+        let index = playlist.firstIndex(where: { $0 == current }) ?? 0
+        playlistIndex = index + 1
+        playlistCount = playlist.count
+        let total = playlist[index...].reduce(TimeInterval(0)) { $0 + ($1.duration ?? 0) }
+        playlistRemaining = max(0, total - currentTime)
+        nextTrackTitle = playlist[(index + 1) % playlist.count].title
     }
 
     func setSpeed(_ value: Float) {
@@ -235,6 +256,7 @@ final class PlayerEngine: ObservableObject {
             currentTime = 0
             lastReportedSecond = -1
             lastError = nil
+            refreshPlaylistInfo()
             updateNowPlaying()
         } catch {
             lastError = "Не удалось открыть трек: \(error.localizedDescription)"
@@ -320,15 +342,28 @@ final class PlayerEngine: ObservableObject {
         let second = Int(currentTime)
         if second != lastReportedSecond {
             lastReportedSecond = second
+            refreshPlaylistInfo()
             updateNowPlaying()
         }
     }
 
     private func makeInfo(for track: Track, sampleRate: Double) -> String {
-        let bytes = (try? FileManager.default.attributesOfItem(atPath: track.url.path)[.size] as? NSNumber)?.doubleValue ?? 0
-        let rate = duration > 0 ? Int(bytes / 1000 * 8 / duration) : 0
+        let rate = bitrateKilobits(of: track.url) ?? 0
         return String(format: "%@ • %d кБит/с • %.1f кГц",
                       track.url.pathExtension.uppercased(), rate, sampleRate / 1000)
+    }
+
+    /// Берём настоящий битрейт из заголовка файла, а не из размера файла/длительности.
+    private func bitrateKilobits(of url: URL) -> Int? {
+        var fileID: AudioFileID?
+        guard AudioFileOpenURL(url as CFURL, .readPermission, 0, &fileID) == noErr,
+              let fileID else { return nil }
+        defer { AudioFileClose(fileID) }
+
+        var bitrate: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioFileGetProperty(fileID, kAudioFilePropertyBitRate, &size, &bitrate) == noErr else { return nil }
+        return Int(bitrate) / 1000
     }
 
     private func configureSession() {

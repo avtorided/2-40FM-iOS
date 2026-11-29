@@ -28,7 +28,7 @@ struct NowPlayingView: View {
                         }
                         .buttonStyle(.borderless)
                         Spacer()
-                        Text("2:40 FM v38.1.0.8")
+                        Text("2:40 FM v38.1.0.9")
                             .font(.headline)
                             .foregroundStyle(.white.opacity(0.8))
                         Spacer()
@@ -40,6 +40,19 @@ struct NowPlayingView: View {
                     .foregroundStyle(.white)
 
                     if let track = player.current {
+                        VStack(spacing: 2) {
+                            Text("\(player.playlistIndex)/\(player.playlistCount) • \(player.playlistCount > 0 ? player.playlistIndex * 100 / player.playlistCount : 0) % • -\(formatTime(player.playlistRemaining))")
+                                .font(.caption2.weight(.semibold))
+                            Text("Следующий трек: \(player.nextTrackTitle)")
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.8))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(.white.opacity(0.09), in: Capsule())
+
                         ZStack {
                             ArtworkView(track: track, size: min(380, UIScreen.main.bounds.width - 40))
                             HStack(spacing: 0) {
@@ -51,10 +64,11 @@ struct NowPlayingView: View {
                                     .onTapGesture(count: 2) { player.seek(to: player.currentTime + 5) }
                             }
                         }
+                        .frame(maxWidth: .infinity)
                         .shadow(radius: 22, y: 10)
 
                         HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 8) {
                                 MarqueeText(text: track.title, font: .title.bold(), color: .white)
                                 MarqueeText(
                                     text: track.artist ?? "Без исполнителя",
@@ -63,7 +77,7 @@ struct NowPlayingView: View {
                                 )
                             }
                             Spacer(minLength: 4)
-                            VisualizerView(levels: player.levels, height: 20)
+                            VisualizerView(state: player.visualizer, height: 20)
                                 .frame(width: 30, height: 20, alignment: .center)
                         }
                         .padding(.horizontal, 4)

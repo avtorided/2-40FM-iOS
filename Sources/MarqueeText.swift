@@ -33,6 +33,6 @@ struct MarqueeText: View {
                     }
                 }
         }
-        .frame(height: 24)
+        .frame(height: 30)
     }
 }
