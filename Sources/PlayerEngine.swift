@@ -1,18 +1,21 @@
 import Foundation
 import AVFoundation
 import MediaPlayer
+import UIKit
 import Combine
 
 enum RepeatMode: String {
     case off, all, one
 }
 
+/// Разделяемый между аудиопотоком и основным актором счётчик обновлений FFT.
+private final class LevelBox {
+    var lastUpdate: TimeInterval = 0
+}
+
 @MainActor
 final class PlayerEngine: ObservableObject {
-    /// Скорость 0.5–2.0. Varispeed меняет и темп, и тон.
     @Published private(set) var speed: Float = 1.0
-    /// Дополнительный сдвиг тона в полутонах (−12...+12), шаг 0.01.
-    @Published private(set) var pitchSemitones: Float = 0.0
     @Published private(set) var isPlaying = false
     @Published private(set) var currentTime: TimeInterval = 0
     @Published private(set) var duration: TimeInterval = 0
@@ -33,6 +36,9 @@ final class PlayerEngine: ObservableObject {
     private var playlist: [Track] = []
     private var seekOffset: TimeInterval = 0
     private var engineStarted = false
+    private var wasPlayingBeforeInterruption = false
+    private var lastReportedSecond = -1
+    private let levelBox = LevelBox()
     private var timer: AnyCancellable?
 
     init() {
@@ -40,7 +46,10 @@ final class PlayerEngine: ObservableObject {
         setupEngine()
         startEngineIfNeeded()
         setupRemoteCommands()
-        timer = Timer.publish(every: 0.12, on: .main, in: .common)
+        observeAudioSession()
+
+        // Реже обновляем UI: экономия батареи по сравнению с 0.12 с.
+        timer = Timer.publish(every: 0.5, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in self?.tick() }
     }
@@ -53,23 +62,27 @@ final class PlayerEngine: ObservableObject {
         engine.connect(varispeed, to: timePitch, format: nil)
         engine.connect(timePitch, to: engine.mainMixerNode, format: nil)
         varispeed.rate = speed
-        timePitch.pitch = pitchSemitones * 100
+        timePitch.pitch = 0
         engine.mainMixerNode.volume = volume
 
-        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
-            guard let self else { return }
-            var sum: Float = 0
-            if let data = buffer.floatChannelData?[0] {
-                for index in 0..<Int(buffer.frameLength) {
-                    sum += data[index] * data[index]
-                }
-            }
-            let rms = buffer.frameLength > 0 ? sqrt(sum / Float(buffer.frameLength)) : 0
-            let base = min(1.0, rms * 5.0)
+        // FFT-визуализатор: обновляем levels не чаще 10 раз в секунду.
+        let box = levelBox
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self, weak box] buffer, _ in
+            guard let box, let data = buffer.floatChannelData?[0] else { return }
             let now = Date().timeIntervalSince1970
-            let values = (0..<6).map { index -> Float in
-                let wobble = Float(0.55 + 0.45 * abs(sin(now * 7 + Double(index) * 1.3)))
-                return max(0.04, base * wobble)
+            guard now - box.lastUpdate > 0.1 else { return }
+            box.lastUpdate = now
+
+            let count = min(Int(buffer.frameLength), 2048)
+            let samples = (0..<count).map { data[$0] }
+            let magnitudes = FFT.magnitudes(samples)
+            let peak = magnitudes.max() ?? 1
+            let bands = [(1, 3), (4, 10), (11, 30), (31, 80), (81, 200), (201, 600)]
+            let values: [Float] = bands.map { lower, upper in
+                let top = min(upper, magnitudes.count - 1)
+                guard top >= lower else { return 0.05 }
+                let average = (lower...top).reduce(Float(0)) { $0 + magnitudes[$1] } / Float(top - lower + 1)
+                return min(1, max(0.05, average / max(peak, 0.0001) * 1.8))
             }
             DispatchQueue.main.async { self.levels = values }
         }
@@ -87,6 +100,50 @@ final class PlayerEngine: ObservableObject {
         }
     }
 
+    private func observeAudioSession() {
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.startEngineIfNeeded()
+                self.configureSession()
+                if self.wasPlayingBeforeInterruption {
+                    self.playerNode.play()
+                    self.wasPlayingBeforeInterruption = false
+                }
+            }
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            Task { @MainActor in
+                guard let self,
+                      let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+                switch type {
+                case .began:
+                    self.wasPlayingBeforeInterruption = self.playerNode.isPlaying
+                    self.playerNode.pause()
+                    self.isPlaying = false
+                case .ended:
+                    self.configureSession()
+                    self.startEngineIfNeeded()
+                    if self.wasPlayingBeforeInterruption {
+                        self.playerNode.play()
+                        self.isPlaying = true
+                        self.wasPlayingBeforeInterruption = false
+                    }
+                }
+            }
+        }
+    }
+
     func setPlaylist(_ tracks: [Track]) {
         playlist = tracks
     }
@@ -97,13 +154,6 @@ final class PlayerEngine: ObservableObject {
         speed = clamped
         varispeed.rate = clamped
         updateNowPlaying()
-    }
-
-    func setPitch(_ semitones: Float) {
-        let clamped = min(12.0, max(-12.0, semitones))
-        guard abs(clamped - pitchSemitones) > 0.0001 else { return }
-        pitchSemitones = clamped
-        timePitch.pitch = clamped * 100
     }
 
     func cycleRepeat() {
@@ -118,24 +168,23 @@ final class PlayerEngine: ObservableObject {
         do {
             let audioFile = try AVAudioFile(forReading: track.url)
             file = audioFile
-            let sampleRate = audioFile.processingFormat.sampleRate
-            duration = Double(audioFile.length) / sampleRate
-            audioInfo = makeInfo(for: track, sampleRate: sampleRate)
+            duration = Double(audioFile.length) / audioFile.processingFormat.sampleRate
+            audioInfo = makeInfo(for: track, sampleRate: audioFile.processingFormat.sampleRate)
 
             startEngineIfNeeded()
             playerNode.stop()
             seekOffset = 0
             playerNode.scheduleFile(audioFile, at: nil)
             playerNode.play()
+            isPlaying = true
 
             current = track
             currentTime = 0
-            isPlaying = true
+            lastReportedSecond = -1
             lastError = nil
             updateNowPlaying()
         } catch {
             lastError = "Не удалось открыть трек: \(error.localizedDescription)"
-            isPlaying = false
         }
     }
 
@@ -162,7 +211,8 @@ final class PlayerEngine: ObservableObject {
     }
 
     func toggle() {
-        if isPlaying {
+        guard current != nil else { return }
+        if playerNode.isPlaying {
             playerNode.pause()
             isPlaying = false
         } else {
@@ -189,33 +239,41 @@ final class PlayerEngine: ObservableObject {
             seekOffset = duration
         }
         currentTime = target
+        lastReportedSecond = Int(target)
         if wasPlaying { playerNode.play() }
+        isPlaying = wasPlaying
         updateNowPlaying()
     }
 
     private func tick() {
-        guard isPlaying, let file else { return }
+        guard let file, playerNode.isPlaying else { return }
         guard let nodeTime = playerNode.lastRenderTime,
               let playerTime = playerNode.playerTime(forNodeTime: nodeTime) else { return }
         let elapsed = seekOffset + Double(playerTime.sampleTime) / file.processingFormat.sampleRate
         currentTime = min(max(elapsed, 0), duration)
 
-        if duration > 0, currentTime >= duration - 0.08 {
+        if duration > 0, currentTime >= duration - 0.2 {
             switch repeatMode {
             case .one: seek(to: 0)
             case .all: next()
             case .off:
                 playerNode.pause()
                 isPlaying = false
+                updateNowPlaying()
             }
+            return
         }
-        updateNowPlaying()
+
+        let second = Int(currentTime)
+        if second != lastReportedSecond {
+            lastReportedSecond = second
+            updateNowPlaying()
+        }
     }
 
     private func makeInfo(for track: Track, sampleRate: Double) -> String {
         let bytes = (try? FileManager.default.attributesOfItem(atPath: track.url.path)[.size] as? NSNumber)?.doubleValue ?? 0
-        let kiloBytes = bytes / 1000
-        let rate = duration > 0 ? Int(kiloBytes * 8 / duration) : 0
+        let rate = duration > 0 ? Int(bytes / 1000 * 8 / duration) : 0
         return String(format: "%@ • %d кБит/с • %.1f кГц",
                       track.url.pathExtension.uppercased(), rate, sampleRate / 1000)
     }
@@ -231,9 +289,15 @@ final class PlayerEngine: ObservableObject {
 
     private func setupRemoteCommands() {
         let center = MPRemoteCommandCenter.shared()
+        center.playCommand.isEnabled = true
+        center.pauseCommand.isEnabled = true
+        center.nextTrackCommand.isEnabled = true
+        center.previousTrackCommand.isEnabled = true
+        center.changePlaybackPositionCommand.isEnabled = true
+
         center.playCommand.addTarget { [weak self] _ in
             guard let self else { return .noActionableNowPlayingItem }
-            if self.isPlaying { return .success }
+            if self.current == nil { return .noActionableNowPlayingItem }
             self.toggle()
             return .success
         }
@@ -242,14 +306,28 @@ final class PlayerEngine: ObservableObject {
             self.toggle()
             return .success
         }
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            self?.next()
+            return .success
+        }
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            self?.previous()
+            return .success
+        }
+        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            self?.seek(to: event.positionTime)
+            return .success
+        }
     }
 
     private func updateNowPlaying() {
         guard let current else { return }
+        let center = MPNowPlayingInfoCenter.default()
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: current.title,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
-            MPNowPlayingInfoPropertyPlaybackRate: Double(speed)
+            MPNowPlayingInfoPropertyPlaybackRate: 1.0
         ]
         if let artist = current.artist {
             info[MPMediaItemPropertyArtist] = artist
@@ -257,6 +335,10 @@ final class PlayerEngine: ObservableObject {
         if duration > 0 {
             info[MPMediaItemPropertyPlaybackDuration] = duration
         }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        if let data = current.artworkData, let image = UIImage(data: data) {
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        }
+        center.nowPlayingInfo = info
+        center.playbackState = isPlaying ? .playing : .paused
     }
 }

@@ -74,9 +74,13 @@ struct LibraryView: View {
                 allowedContentTypes: [UTType.mp3, UTType.folder],
                 allowsMultipleSelection: true
             ) { result in
-                guard case .success(let urls) = result else { return }
-                Task {
-                    for url in urls { await library.addMP3(from: url) }
+                switch result {
+                case .success(let urls):
+                    Task {
+                        for url in urls { await library.addMP3(from: url) }
+                    }
+                case .failure(let error):
+                    library.lastError = "Импорт: \(error.localizedDescription)"
                 }
             }
             .task { await library.rescan() }

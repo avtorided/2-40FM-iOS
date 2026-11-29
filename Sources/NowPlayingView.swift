@@ -10,14 +10,6 @@ struct NowPlayingView: View {
         return Int((player.currentTime / player.duration) * 100)
     }
 
-    private var repeatIcon: String {
-        switch player.repeatMode {
-        case .off: return "repeat"
-        case .all: return "repeat"
-        case .one: return "repeat.1"
-        }
-    }
-
     var body: some View {
         ZStack {
             LinearGradient(
@@ -28,102 +20,84 @@ struct NowPlayingView: View {
             )
             .ignoresSafeArea()
 
-            VStack(spacing: 16) {
-                if let track = player.current {
-                    ArtworkView(track: track, size: min(340, UIScreen.main.bounds.width - 56))
-                        .shadow(radius: 24, y: 12)
-
-                    VisualizerView(levels: player.levels, height: 32)
-
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(track.title)
-                                .font(.title2.bold())
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                            Text(track.artist ?? "Без исполнителя")
-                                .font(.subheadline)
-                                .foregroundStyle(.white.opacity(0.65))
-                                .lineLimit(1)
-                        }
-                        Spacer()
-                        Button { showSettings = true } label: {
-                            Image(systemName: "gearshape.fill")
-                                .font(.title3)
-                                .foregroundStyle(.white.opacity(0.85))
-                        }
-                        .buttonStyle(.borderless)
+            VStack(spacing: 14) {
+                HStack {
+                    Spacer()
+                    Button { showSettings = true } label: {
+                        Image(systemName: "gearshape.fill")
+                            .foregroundStyle(.white.opacity(0.9))
                     }
-                    .padding(.horizontal, 4)
+                    .buttonStyle(.borderless)
+                }
+                .padding(.horizontal, 4)
 
-                    HStack {
+                if let track = player.current {
+                    ArtworkView(track: track, size: min(330, UIScreen.main.bounds.width - 56))
+                        .shadow(radius: 22, y: 10)
+
+                    VStack(spacing: 5) {
+                        HStack(spacing: 8) {
+                            Spacer()
+                            VStack(spacing: 2) {
+                                Text(track.title)
+                                    .font(.title3.bold())
+                                    .lineLimit(1)
+                                Text(track.artist ?? "Без исполнителя")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.white.opacity(0.7))
+                                    .lineLimit(1)
+                            }
+                            VisualizerView(levels: player.levels, height: 30)
+                                .frame(width: 56)
+                            Spacer()
+                        }
                         Text("\(formatTime(player.duration)) • \(player.audioInfo)")
                             .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.7))
+                            .foregroundStyle(.white.opacity(0.6))
                             .lineLimit(1)
-                        Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 10)
+                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                    VStack(spacing: 6) {
-                        ProgressBar(
-                            value: Binding(
-                                get: { player.currentTime },
-                                set: { player.seek(to: $0) }
-                            ),
-                            range: 0...max(player.duration, 1),
-                            height: 12
-                        )
-                        HStack {
-                            Text(formatTime(player.currentTime))
-                            Spacer()
-                            Text("\(progressPercent) %")
-                            Spacer()
-                            Text("-" + formatTime(max(player.duration - player.currentTime, 0)))
-                        }
-                        .font(.caption2)
-                        .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.65))
-                    }
+                    ProgressBar(
+                        value: Binding(
+                            get: { player.currentTime },
+                            set: { player.seek(to: $0) }
+                        ),
+                        range: 0...max(player.duration, 1),
+                        color: .white,
+                        height: 10
+                    )
                     .padding(.horizontal, 4)
 
-                    HStack(spacing: 26) {
+                    Text("\(formatTime(player.currentTime)) / \(formatTime(player.duration))  ·  \(progressPercent) %")
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.7))
+
+                    HStack(spacing: 24) {
                         Button { } label: {
-                            Image(systemName: "shuffle").foregroundStyle(.white.opacity(0.7))
+                            Image(systemName: "shuffle")
                         }
                         Button { player.previous() } label: {
                             Image(systemName: "backward.fill").font(.title2)
                         }
                         Button { player.toggle() } label: {
                             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 40))
-                                .foregroundStyle(.white)
+                                .font(.system(size: 42))
                         }
                         Button { player.next() } label: {
                             Image(systemName: "forward.fill").font(.title2)
                         }
-                        Button { player.cycleRepeat() } label: {
-                            Image(systemName: repeatIcon)
-                                .foregroundStyle(player.repeatMode == .off ? Color.white.opacity(0.7) : Color.musicRed)
+                        Button { } label: {
+                            Image(systemName: "airplayaudio").font(.title3)
                         }
                     }
                     .buttonStyle(.borderless)
                     .foregroundStyle(.white)
-
-                    VStack(spacing: 8) {
-                        settingsRow(
-                            icon: "speedometer",
-                            title: "Скорость воспроизведения",
-                            value: "\(Int((player.speed * 100).rounded())) %"
-                        )
-                        settingsRow(
-                            icon: "music.note",
-                            title: "Тональность",
-                            value: String(format: "%+.2f пт.", player.pitchSemitones)
-                        )
-                    }
 
                     HStack(spacing: 10) {
                         Image(systemName: "speaker.fill").font(.caption2)
@@ -133,46 +107,40 @@ struct NowPlayingView: View {
                                 set: { player.volume = Float($0) }
                             ),
                             range: 0...1,
-                            color: .white.opacity(0.85),
-                            height: 12
+                            color: .white,
+                            height: 10
                         )
                         Image(systemName: "speaker.wave.3.fill").font(.caption2)
                     }
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(.white.opacity(0.85))
                     .padding(.horizontal, 4)
+
+                    Button { showSettings = true } label: {
+                        HStack {
+                            Image(systemName: "speedometer")
+                            Text("Скорость воспроизведения")
+                            Spacer()
+                            Text("\(Int((player.speed * 100).rounded())) %")
+                            Image(systemName: "chevron.right").font(.caption)
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 9)
+                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
                 } else {
                     Spacer()
                     Text("Выбери трек в библиотеке")
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(.white.opacity(0.75))
                     Spacer()
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.vertical, 10)
         }
         .sheet(isPresented: $showSettings) { SpeedView() }
-        .presentationDetents([.large])
-    }
-
-    private func settingsRow(icon: String, title: String, value: String) -> some View {
-        Button { showSettings = true } label: {
-            HStack {
-                Image(systemName: icon)
-                    .frame(width: 20)
-                Text(title)
-                Spacer()
-                Text(value)
-                    .foregroundStyle(Color.musicRed)
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.5))
-            }
-            .font(.subheadline)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.white)
+        .presentationDetents([.medium, .large])
     }
 }

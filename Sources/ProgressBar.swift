@@ -12,9 +12,9 @@ struct ProgressBar: View {
             let span = range.upperBound - range.lowerBound
             let fraction = span > 0 ? min(max((value - range.lowerBound) / span, 0), 1) : 0
             ZStack(alignment: .leading) {
-                Rectangle()
+                RoundedRectangle(cornerRadius: height / 2)
                     .fill(Color.white.opacity(0.22))
-                Rectangle()
+                RoundedRectangle(cornerRadius: height / 2)
                     .fill(color)
                     .frame(width: geo.size.width * CGFloat(fraction))
             }

@@ -9,8 +9,8 @@ options:
 
 settings:
   SWIFT_VERSION: "5.0"
-  MARKETING_VERSION: "38.1"
-  CURRENT_PROJECT_VERSION: "38.1.0.4"
+  MARKETING_VERSION: "38.1.0.5"
+  CURRENT_PROJECT_VERSION: "5"
 
 targets:
   TwoFortyFM:
@@ -20,7 +20,7 @@ targets:
     sources:
       - Sources
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.example.twofortyfm
+      PRODUCT_BUNDLE_IDENTIFIER: ru.twofourty.player
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       CODE_SIGNING_ALLOWED: NO
     info:

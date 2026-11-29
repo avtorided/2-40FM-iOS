@@ -9,7 +9,7 @@ struct VisualizerView: View {
         HStack(alignment: .bottom, spacing: 4) {
             ForEach(0..<6, id: \.self) { index in
                 Capsule()
-                    .fill(Color.musicRed)
+                    .fill(Color.white)
                     .frame(width: 5, height: barHeight(index))
             }
         }

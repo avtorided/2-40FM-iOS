@@ -71,8 +71,14 @@ final class Library: ObservableObject {
         let fm = FileManager.default
         try fm.createDirectory(at: documentsURL, withIntermediateDirectories: true, attributes: nil)
         let destination = documentsURL.appendingPathComponent(source.lastPathComponent)
-        if !fm.fileExists(atPath: destination.path) {
+        guard !fm.fileExists(atPath: destination.path) else { return }
+
+        do {
             try fm.copyItem(at: source, to: destination)
+        } catch {
+            // Некоторые провайдеры «Файлов» не дают copyItem — читаем через Data и пишем заново.
+            let data = try Data(contentsOf: source)
+            try data.write(to: destination, options: .atomic)
         }
     }
 
