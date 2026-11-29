@@ -18,7 +18,7 @@ struct ListenNowView: View {
                                 Text(track.artist ?? "Без исполнителя")
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
-                                Text(String(format: "Скорость %.2f×", player.speed))
+                                Text("Скорость \(Int((player.speed * 100).rounded())) %")
                                     .font(.caption)
                                     .foregroundStyle(Color.musicRed)
                             }

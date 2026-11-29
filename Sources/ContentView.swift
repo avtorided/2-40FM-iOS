@@ -33,7 +33,7 @@ struct ContentView: View {
                 Text(player.current?.title ?? "Ничего не играет")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                Text(String(format: "%.2f×", player.speed))
+                Text("\(Int((player.speed * 100).rounded())) %")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
