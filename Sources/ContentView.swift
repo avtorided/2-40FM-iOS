@@ -24,7 +24,13 @@ struct ContentView: View {
         .accentColor(.musicRed)
         .onReceive(library.$tracks) { player.setPlaylist($0) }
         .safeAreaInset(edge: .bottom) { miniPlayer }
-        .fullScreenCover(isPresented: $showNowPlaying) { NowPlayingView() }
+        .fullScreenCover(isPresented: $showNowPlaying) {
+            if player.cardTheme == .android236 {
+                AndroidPlayerView()
+            } else {
+                NowPlayingView()
+            }
+        }
     }
 
     private var miniPlayer: some View {

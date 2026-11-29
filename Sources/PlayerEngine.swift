@@ -8,6 +8,11 @@ enum RepeatMode: String {
     case off, all, one
 }
 
+enum CardTheme: String, CaseIterable {
+    case twoFortyFM = "2:40 FM"
+    case android236 = "Android 2.3.6"
+}
+
 /// Разделяемый между аудиопотоком и основным актором счётчик обновлений FFT.
 private final class LevelBox {
     var lastUpdate: TimeInterval = 0
@@ -23,15 +28,18 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var audioInfo = "MP3"
     @Published private(set) var levels: [Float] = Array(repeating: 0.05, count: 6)
     @Published var repeatMode: RepeatMode = .off
+    @Published var cardTheme: CardTheme {
+        didSet { UserDefaults.standard.set(cardTheme.rawValue, forKey: "cardTheme") }
+    }
     @Published var volume: Float = 1.0 {
         didSet { engine.mainMixerNode.volume = volume }
     }
     @Published var lastError: String?
 
-    private let engine = AVAudioEngine()
-    private let playerNode = AVAudioPlayerNode()
-    private let varispeed = AVAudioUnitVarispeed()
-    private let timePitch = AVAudioUnitTimePitch()
+    private var engine = AVAudioEngine()
+    private var playerNode = AVAudioPlayerNode()
+    private var varispeed = AVAudioUnitVarispeed()
+    private var timePitch = AVAudioUnitTimePitch()
     private var file: AVAudioFile?
     private var playlist: [Track] = []
     private var seekOffset: TimeInterval = 0
@@ -42,9 +50,14 @@ final class PlayerEngine: ObservableObject {
     private var timer: AnyCancellable?
 
     init() {
+        let savedSpeed = UserDefaults.standard.float(forKey: "playbackSpeed")
+        speed = (0.5...2.0).contains(savedSpeed) ? savedSpeed : 1.0
+        let savedTheme = UserDefaults.standard.string(forKey: "cardTheme") ?? ""
+        cardTheme = CardTheme(rawValue: savedTheme) ?? .twoFortyFM
+
         configureSession()
         setupEngine()
-        startEngineIfNeeded()
+        ensureEngineRunning()
         setupRemoteCommands()
         observeAudioSession()
 
@@ -67,14 +80,14 @@ final class PlayerEngine: ObservableObject {
 
         // FFT-визуализатор: обновляем levels не чаще 10 раз в секунду.
         let box = levelBox
-        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self, weak box] buffer, _ in
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 512, format: nil) { [weak self, weak box] buffer, _ in
             guard let box, let data = buffer.floatChannelData?[0] else { return }
             let now = Date().timeIntervalSince1970
             // Возвращаем 60 FPS: батарею съедал не визуализатор, а лавина импорта.
             guard now - box.lastUpdate > 1.0 / 60 else { return }
             box.lastUpdate = now
 
-            let count = min(Int(buffer.frameLength), 1024)
+            let count = min(Int(buffer.frameLength), 512)
             let samples = (0..<count).map { data[$0] }
             let magnitudes = FFT.magnitudes(samples)
             let peak = magnitudes.max() ?? 1
@@ -89,8 +102,11 @@ final class PlayerEngine: ObservableObject {
         }
     }
 
-    private func startEngineIfNeeded() {
-        guard !engineStarted else { return }
+    private func ensureEngineRunning() {
+        if engine.isRunning {
+            engineStarted = true
+            return
+        }
         do {
             engine.prepare()
             try engine.start()
@@ -110,7 +126,7 @@ final class PlayerEngine: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 // НЕ вызываем setCategory/setActive здесь — это порождает новое route change и вешает main thread.
-                self.startEngineIfNeeded()
+                self.ensureEngineRunning()
                 if self.wasPlayingBeforeInterruption && !self.playerNode.isPlaying {
                     self.playerNode.play()
                     self.isPlaying = true
@@ -135,7 +151,7 @@ final class PlayerEngine: ObservableObject {
                     self.isPlaying = false
                 case .ended:
                     try? AVAudioSession.sharedInstance().setActive(true)
-                    self.startEngineIfNeeded()
+                    self.ensureEngineRunning()
                     if self.wasPlayingBeforeInterruption && !self.playerNode.isPlaying {
                         self.playerNode.play()
                         self.isPlaying = true
@@ -143,6 +159,40 @@ final class PlayerEngine: ObservableObject {
                     self.wasPlayingBeforeInterruption = false
                 }
             }
+        )
+
+        // Полный сброс аудиосервисов (часто после смены bluetooth-маршрута) — граф нужно пересоздать.
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.rebuildAudioGraph() }
+        }
+    }
+
+    private func rebuildAudioGraph() {
+        let wasPlaying = isPlaying
+        let savedTrack = current
+        let savedTime = currentTime
+
+        engine.stop()
+        engine = AVAudioEngine()
+        playerNode = AVAudioPlayerNode()
+        varispeed = AVAudioUnitVarispeed()
+        timePitch = AVAudioUnitTimePitch()
+        file = nil
+        engineStarted = false
+
+        configureSession()
+        setupEngine()
+        ensureEngineRunning()
+
+        if let savedTrack {
+            play(savedTrack)
+            seek(to: savedTime)
+            isPlaying = wasPlaying
+            if !wasPlaying { playerNode.pause() }
         }
     }
 
@@ -154,6 +204,7 @@ final class PlayerEngine: ObservableObject {
         let clamped = min(2.0, max(0.5, value))
         guard abs(clamped - speed) > 0.0001 else { return }
         speed = clamped
+        UserDefaults.standard.set(clamped, forKey: "playbackSpeed")
         varispeed.rate = clamped
         updateNowPlaying()
     }
@@ -173,7 +224,7 @@ final class PlayerEngine: ObservableObject {
             duration = Double(audioFile.length) / audioFile.processingFormat.sampleRate
             audioInfo = makeInfo(for: track, sampleRate: audioFile.processingFormat.sampleRate)
 
-            startEngineIfNeeded()
+            ensureEngineRunning()
             playerNode.stop()
             seekOffset = 0
             playerNode.scheduleFile(audioFile, at: nil)
@@ -218,7 +269,7 @@ final class PlayerEngine: ObservableObject {
             playerNode.pause()
             isPlaying = false
         } else {
-            startEngineIfNeeded()
+            ensureEngineRunning()
             playerNode.play()
             isPlaying = true
         }

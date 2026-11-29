@@ -20,123 +20,108 @@ struct NowPlayingView: View {
             )
             .ignoresSafeArea()
 
-            VStack(spacing: 14) {
-                HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "chevron.down")
-                            .foregroundStyle(.white)
-                    }
-                    .buttonStyle(.borderless)
-                    Spacer()
-                    Text("2:40 FM v38.1.0.7")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.75))
-                    Spacer()
-                    Image(systemName: "chevron.down").opacity(0)
-                }
-                .padding(.horizontal, 4)
-
-                if let track = player.current {
-                    ZStack {
-                        ArtworkView(track: track, size: min(330, UIScreen.main.bounds.width - 56))
-                        HStack(spacing: 0) {
-                            Color.clear
-                                .contentShape(Rectangle())
-                                .onTapGesture(count: 2) { player.seek(to: player.currentTime - 5) }
-                            Color.clear
-                                .contentShape(Rectangle())
-                                .onTapGesture(count: 2) { player.seek(to: player.currentTime + 5) }
-                        }
-                    }
-                    .shadow(radius: 20, y: 10)
-
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            MarqueeText(text: track.title, font: .title3.bold(), color: .white)
-                            MarqueeText(
-                                text: track.artist ?? "Без исполнителя",
-                                font: .subheadline,
-                                color: .white.opacity(0.7)
-                            )
-                        }
-                        Spacer(minLength: 4)
-                        VisualizerView(levels: player.levels, height: 18)
-                            .frame(width: 30, height: 18, alignment: .bottom)
-                    }
-                    .padding(.horizontal, 4)
-
+            ScrollView {
+                VStack(spacing: 16) {
                     HStack {
-                        Text("\(formatTime(player.duration)) • \(player.audioInfo)")
-                            .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.7))
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-                    ProgressBar(
-                        value: Binding(
-                            get: { player.currentTime },
-                            set: { player.seek(to: $0) }
-                        ),
-                        range: 0...max(player.duration, 1),
-                        color: .white,
-                        height: 10
-                    )
-                    .padding(.horizontal, 4)
-
-                    HStack {
-                        Text(formatTime(player.currentTime))
-                        Spacer()
-                        Text("\(progressPercent) %")
-                        Spacer()
-                        Text("-" + formatTime(max(player.duration - player.currentTime, 0)))
-                    }
-                    .font(.caption2)
-                    .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.75))
-
-                    HStack(spacing: 24) {
-                        Button { } label: { Image(systemName: "shuffle") }
-                        Button { player.previous() } label: { Image(systemName: "backward.fill").font(.title2) }
-                        Button { player.toggle() } label: {
-                            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 42))
+                        Button { dismiss() } label: {
+                            Image(systemName: "chevron.down").font(.title3)
                         }
-                        Button { player.next() } label: { Image(systemName: "forward.fill").font(.title2) }
-                        Button { } label: { Image(systemName: "airplayaudio").font(.title3) }
+                        .buttonStyle(.borderless)
+                        Spacer()
+                        Text("2:40 FM v38.1.0.8")
+                            .font(.headline)
+                            .foregroundStyle(.white.opacity(0.8))
+                        Spacer()
+                        Button { showSettings = true } label: {
+                            Image(systemName: "gearshape.fill").font(.title3)
+                        }
+                        .buttonStyle(.borderless)
                     }
-                    .buttonStyle(.borderless)
                     .foregroundStyle(.white)
 
-                    Button { showSettings = true } label: {
+                    if let track = player.current {
+                        ZStack {
+                            ArtworkView(track: track, size: min(380, UIScreen.main.bounds.width - 40))
+                            HStack(spacing: 0) {
+                                Color.clear
+                                    .contentShape(Rectangle())
+                                    .onTapGesture(count: 2) { player.seek(to: player.currentTime - 5) }
+                                Color.clear
+                                    .contentShape(Rectangle())
+                                    .onTapGesture(count: 2) { player.seek(to: player.currentTime + 5) }
+                            }
+                        }
+                        .shadow(radius: 22, y: 10)
+
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                MarqueeText(text: track.title, font: .title.bold(), color: .white)
+                                MarqueeText(
+                                    text: track.artist ?? "Без исполнителя",
+                                    font: .headline,
+                                    color: .white.opacity(0.75)
+                                )
+                            }
+                            Spacer(minLength: 4)
+                            VisualizerView(levels: player.levels, height: 20)
+                                .frame(width: 30, height: 20, alignment: .center)
+                        }
+                        .padding(.horizontal, 4)
+
+                        Text("\(formatTime(player.duration)) • \(player.audioInfo)")
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.8))
+                            .frame(maxWidth: .infinity)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                        ProgressBar(
+                            value: Binding(get: { player.currentTime }, set: { player.seek(to: $0) }),
+                            range: 0...max(player.duration, 1),
+                            color: .white,
+                            height: 12
+                        )
+                        .padding(.horizontal, 4)
+
                         HStack {
-                            Image(systemName: "speedometer")
-                            Text("Скорость воспроизведения")
+                            Text(formatTime(player.currentTime))
                             Spacer()
-                            Text("\(Int((player.speed * 100).rounded())) %")
-                            Image(systemName: "chevron.right").font(.caption)
+                            Text("\(progressPercent) %")
+                            Spacer()
+                            Text("-" + formatTime(max(player.duration - player.currentTime, 0)))
                         }
                         .font(.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.8))
+
+                        HStack(spacing: 26) {
+                            Button { } label: { Image(systemName: "shuffle") }
+                            Button { player.previous() } label: { Image(systemName: "backward.fill").font(.title2) }
+                            Button { player.toggle() } label: {
+                                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                                    .font(.system(size: 46))
+                            }
+                            Button { player.next() } label: { Image(systemName: "forward.fill").font(.title2) }
+                            Button { player.cycleRepeat() } label: {
+                                Image(systemName: player.repeatMode == .one ? "repeat.1" : "repeat")
+                                    .opacity(player.repeatMode == .off ? 0.7 : 1)
+                            }
+                        }
+                        .buttonStyle(.borderless)
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 9)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    } else {
+                        Spacer(minLength: 200)
+                        Text("Выбери трек в библиотеке")
+                            .font(.headline)
+                            .foregroundStyle(.white.opacity(0.8))
                     }
-                    .buttonStyle(.plain)
-                } else {
-                    Spacer()
-                    Text("Выбери трек в библиотеке")
-                        .foregroundStyle(.white.opacity(0.75))
-                    Spacer()
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
         }
         .sheet(isPresented: $showSettings) { SpeedView() }
-        .presentationDetents([.medium])
     }
 }

@@ -59,6 +59,21 @@ struct SpeedView: View {
                     Divider()
 
                     VStack(spacing: 8) {
+                        Text("Тема карточки воспроизведения").font(.headline)
+                        Picker("Тема", selection: Binding(
+                            get: { player.cardTheme },
+                            set: { player.cardTheme = $0 }
+                        )) {
+                            ForEach(CardTheme.allCases, id: \.self) { theme in
+                                Text(theme.rawValue).tag(theme)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+
+                    Divider()
+
+                    VStack(spacing: 8) {
                         Text("Повтор").font(.headline)
                         Picker("Повтор", selection: Binding(
                             get: { player.repeatMode },
