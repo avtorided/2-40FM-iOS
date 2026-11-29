@@ -159,7 +159,7 @@ final class PlayerEngine: ObservableObject {
                     self.wasPlayingBeforeInterruption = false
                 }
             }
-        )
+        }
 
         // Полный сброс аудиосервисов (часто после смены bluetooth-маршрута) — граф нужно пересоздать.
         NotificationCenter.default.addObserver(
