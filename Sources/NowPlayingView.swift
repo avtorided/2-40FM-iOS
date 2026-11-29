@@ -100,7 +100,7 @@ struct NowPlayingView: View {
                             Image(systemName: "forward.fill").font(.title2)
                         }
                         Button { } label: {
-                            Image(systemName: "repeat").foregroundStyle(.musicRed)
+                            Image(systemName: "repeat").foregroundStyle(Color.musicRed)
                         }
                     }
                     .buttonStyle(.borderless)
@@ -152,7 +152,7 @@ struct NowPlayingView: View {
                 Text(title)
                 Spacer()
                 Text(value)
-                    .foregroundStyle(.musicRed)
+                    .foregroundStyle(Color.musicRed)
                 Image(systemName: "chevron.right")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.5))
