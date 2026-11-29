@@ -35,7 +35,7 @@ struct NowPlayingView: View {
                     }
                     .buttonStyle(.borderless)
                     Spacer()
-                    Text("2:40 FM v38.1.0.16")
+                    Text("2:40 FM v38.1.0.17")
                         .font(.headline)
                         .foregroundStyle(.white.opacity(0.8))
                     Spacer()
@@ -116,25 +116,29 @@ struct NowPlayingView: View {
                     .padding(.horizontal, 16)
                     .frame(height: 24)
 
-                    HStack(spacing: 0) {
-                        Button { } label: { Image(systemName: "shuffle").font(.system(size: 32)) }
-                        Button { player.previous() } label: { Image(systemName: "backward.fill").font(.system(size: 34)) }
+                    HStack(spacing: 12) {
+                        Button { } label: { Image(systemName: "shuffle").font(.system(size: 30)) }
+                            .frame(width: 56, height: 56)
+                        Button { player.previous() } label: { Image(systemName: "backward.fill").font(.system(size: 32)) }
+                            .frame(width: 56, height: 56)
                         Button { player.toggle() } label: {
                             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 48))
+                                .font(.system(size: 44))
                         }
-                        Button { player.next() } label: { Image(systemName: "forward.fill").font(.system(size: 34)) }
+                        .frame(width: 56, height: 56)
+                        Button { player.next() } label: { Image(systemName: "forward.fill").font(.system(size: 32)) }
+                            .frame(width: 56, height: 56)
                         Button { player.cycleRepeat() } label: {
                             Image(systemName: player.repeatMode == .one ? "repeat.1" : "repeat")
-                                .font(.system(size: 32))
+                                .font(.system(size: 30))
                                 .opacity(player.repeatMode == .off ? 0.7 : 1)
                         }
+                        .frame(width: 56, height: 56)
                     }
                     .buttonStyle(.borderless)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 92)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 16)
                 } else {
                     Spacer()
                     Text("Выбери трек в библиотеке")
@@ -144,6 +148,7 @@ struct NowPlayingView: View {
                 }
                 }
                 .frame(maxWidth: .infinity)
+                .padding(.top, 16)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

@@ -13,13 +13,14 @@ struct PlaylistCapsuleView: View {
                 MarqueeText(
                     text: "Следующий трек: \(player.nextTrackTitle)",
                     font: .caption2,
-                    color: .white.opacity(0.8)
+                    color: .white.opacity(0.8),
+                    alignment: .center
                 )
                 .frame(maxWidth: .infinity)
                 .layoutPriority(1)
             }
             .frame(maxWidth: .infinity)
-            .multilineTextAlignment(.leading)
+            .multilineTextAlignment(.center)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .background(.white.opacity(0.09), in: Capsule())

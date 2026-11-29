@@ -5,6 +5,7 @@ struct MarqueeText: View {
     let text: String
     let font: Font
     var color: Color = .primary
+    var alignment: Alignment = .leading
 
     @State private var offset: CGFloat = 0
     private let timer = Timer.publish(every: 0.03, on: .main, in: .common).autoconnect()
@@ -20,7 +21,7 @@ struct MarqueeText: View {
                 .foregroundStyle(color)
                 .fixedSize()
                 .offset(x: offset)
-                .frame(width: geo.size.width, alignment: .leading)
+                .frame(width: geo.size.width, alignment: alignment)
                 .clipped()
                 .onReceive(timer) { _ in
                     guard textWidth > geo.size.width else {
