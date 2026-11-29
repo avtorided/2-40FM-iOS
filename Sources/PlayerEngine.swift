@@ -68,7 +68,7 @@ final class PlayerEngine: ObservableObject {
             let base = min(1.0, rms * 5.0)
             let now = Date().timeIntervalSince1970
             let values = (0..<6).map { index -> Float in
-                let wobble = 0.55 + 0.45 * abs(sin(now * 7 + Double(index) * 1.3))
+                let wobble = Float(0.55 + 0.45 * abs(sin(now * 7 + Double(index) * 1.3)))
                 return max(0.04, base * wobble)
             }
             DispatchQueue.main.async { self.levels = values }
