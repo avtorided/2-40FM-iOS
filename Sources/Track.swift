@@ -9,6 +9,7 @@ struct Track: Identifiable, Hashable {
     var title: String
     var artist: String?
     var duration: TimeInterval?
+    var artworkData: Data?
 
     init(url: URL) {
         self.url = url

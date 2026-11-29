@@ -10,6 +10,14 @@ struct NowPlayingView: View {
         return Int((player.currentTime / player.duration) * 100)
     }
 
+    private var repeatIcon: String {
+        switch player.repeatMode {
+        case .off: return "repeat"
+        case .all: return "repeat"
+        case .one: return "repeat.1"
+        }
+    }
+
     var body: some View {
         ZStack {
             LinearGradient(
@@ -20,22 +28,12 @@ struct NowPlayingView: View {
             )
             .ignoresSafeArea()
 
-            VStack(spacing: 18) {
-                HStack {
-                    VisualizerView(isPlaying: player.isPlaying)
-                    Spacer()
-                    Button { showSettings = true } label: {
-                        Image(systemName: "gearshape.fill")
-                            .font(.title3)
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                    .buttonStyle(.borderless)
-                }
-                .padding(.horizontal, 8)
-
+            VStack(spacing: 16) {
                 if let track = player.current {
                     ArtworkView(track: track, size: min(340, UIScreen.main.bounds.width - 56))
                         .shadow(radius: 24, y: 12)
+
+                    VisualizerView(levels: player.levels, height: 32)
 
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 3) {
@@ -49,28 +47,35 @@ struct NowPlayingView: View {
                                 .lineLimit(1)
                         }
                         Spacer()
+                        Button { showSettings = true } label: {
+                            Image(systemName: "gearshape.fill")
+                                .font(.title3)
+                                .foregroundStyle(.white.opacity(0.85))
+                        }
+                        .buttonStyle(.borderless)
                     }
                     .padding(.horizontal, 4)
 
                     HStack {
                         Text("\(formatTime(player.duration)) • \(player.audioInfo)")
                             .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.6))
+                            .foregroundStyle(.white.opacity(0.7))
                             .lineLimit(1)
+                        Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(.white.opacity(0.08), in: Capsule())
+                    .padding(.vertical, 8)
+                    .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-                    VStack(spacing: 2) {
-                        Slider(
+                    VStack(spacing: 6) {
+                        ProgressBar(
                             value: Binding(
                                 get: { player.currentTime },
                                 set: { player.seek(to: $0) }
                             ),
-                            in: 0...max(player.duration, 1)
+                            range: 0...max(player.duration, 1),
+                            height: 12
                         )
-                        .tint(.white)
                         HStack {
                             Text(formatTime(player.currentTime))
                             Spacer()
@@ -80,7 +85,7 @@ struct NowPlayingView: View {
                         }
                         .font(.caption2)
                         .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(.white.opacity(0.65))
                     }
                     .padding(.horizontal, 4)
 
@@ -88,7 +93,7 @@ struct NowPlayingView: View {
                         Button { } label: {
                             Image(systemName: "shuffle").foregroundStyle(.white.opacity(0.7))
                         }
-                        Button { player.skip(-15) } label: {
+                        Button { player.previous() } label: {
                             Image(systemName: "backward.fill").font(.title2)
                         }
                         Button { player.toggle() } label: {
@@ -96,11 +101,12 @@ struct NowPlayingView: View {
                                 .font(.system(size: 40))
                                 .foregroundStyle(.white)
                         }
-                        Button { player.skip(15) } label: {
+                        Button { player.next() } label: {
                             Image(systemName: "forward.fill").font(.title2)
                         }
-                        Button { } label: {
-                            Image(systemName: "repeat").foregroundStyle(Color.musicRed)
+                        Button { player.cycleRepeat() } label: {
+                            Image(systemName: repeatIcon)
+                                .foregroundStyle(player.repeatMode == .off ? Color.white.opacity(0.7) : Color.musicRed)
                         }
                     }
                     .buttonStyle(.borderless)
@@ -119,13 +125,17 @@ struct NowPlayingView: View {
                         )
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: 10) {
                         Image(systemName: "speaker.fill").font(.caption2)
-                        Slider(
-                            value: Binding(get: { player.volume }, set: { player.volume = $0 }),
-                            in: 0...1
+                        ProgressBar(
+                            value: Binding(
+                                get: { Double(player.volume) },
+                                set: { player.volume = Float($0) }
+                            ),
+                            range: 0...1,
+                            color: .white.opacity(0.85),
+                            height: 12
                         )
-                        .tint(.white)
                         Image(systemName: "speaker.wave.3.fill").font(.caption2)
                     }
                     .foregroundStyle(.white.opacity(0.75))

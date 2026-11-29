@@ -54,6 +54,7 @@ struct LibraryView: View {
                                     }
                                 }
                             }
+                            .contentShape(Rectangle())
                             .buttonStyle(.plain)
                         }
                     }

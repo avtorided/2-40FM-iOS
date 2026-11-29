@@ -3,17 +3,23 @@ import AVFoundation
 import MediaPlayer
 import Combine
 
+enum RepeatMode: String {
+    case off, all, one
+}
+
 @MainActor
 final class PlayerEngine: ObservableObject {
-    /// Скорость 0.5–2.0. Через AVAudioUnitVarispeed меняет и темп, и тон (как магнитофон).
+    /// Скорость 0.5–2.0. Varispeed меняет и темп, и тон.
     @Published private(set) var speed: Float = 1.0
-    /// Дополнительный сдвиг тона в полутонах (-12...+12), шаг 0.01.
+    /// Дополнительный сдвиг тона в полутонах (−12...+12), шаг 0.01.
     @Published private(set) var pitchSemitones: Float = 0.0
     @Published private(set) var isPlaying = false
     @Published private(set) var currentTime: TimeInterval = 0
     @Published private(set) var duration: TimeInterval = 0
     @Published private(set) var current: Track?
     @Published private(set) var audioInfo = "MP3"
+    @Published private(set) var levels: [Float] = Array(repeating: 0.05, count: 6)
+    @Published var repeatMode: RepeatMode = .off
     @Published var volume: Float = 1.0 {
         didSet { engine.mainMixerNode.volume = volume }
     }
@@ -24,14 +30,17 @@ final class PlayerEngine: ObservableObject {
     private let varispeed = AVAudioUnitVarispeed()
     private let timePitch = AVAudioUnitTimePitch()
     private var file: AVAudioFile?
+    private var playlist: [Track] = []
+    private var seekOffset: TimeInterval = 0
     private var engineStarted = false
     private var timer: AnyCancellable?
 
     init() {
-        setupEngine()
         configureSession()
+        setupEngine()
+        startEngineIfNeeded()
         setupRemoteCommands()
-        timer = Timer.publish(every: 0.15, on: .main, in: .common)
+        timer = Timer.publish(every: 0.12, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in self?.tick() }
     }
@@ -46,16 +55,40 @@ final class PlayerEngine: ObservableObject {
         varispeed.rate = speed
         timePitch.pitch = pitchSemitones * 100
         engine.mainMixerNode.volume = volume
+
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
+            guard let self else { return }
+            var sum: Float = 0
+            if let data = buffer.floatChannelData?[0] {
+                for index in 0..<Int(buffer.frameLength) {
+                    sum += data[index] * data[index]
+                }
+            }
+            let rms = buffer.frameLength > 0 ? sqrt(sum / Float(buffer.frameLength)) : 0
+            let base = min(1.0, rms * 5.0)
+            let now = Date().timeIntervalSince1970
+            let values = (0..<6).map { index -> Float in
+                let wobble = 0.55 + 0.45 * abs(sin(now * 7 + Double(index) * 1.3))
+                return max(0.04, base * wobble)
+            }
+            DispatchQueue.main.async { self.levels = values }
+        }
     }
 
     private func startEngineIfNeeded() {
         guard !engineStarted else { return }
         do {
+            engine.prepare()
             try engine.start()
             engineStarted = true
+            engine.mainMixerNode.volume = volume
         } catch {
-            lastError = "АudioEngine: \(error.localizedDescription)"
+            lastError = "Аудио движок: \(error.localizedDescription)"
         }
+    }
+
+    func setPlaylist(_ tracks: [Track]) {
+        playlist = tracks
     }
 
     func setSpeed(_ value: Float) {
@@ -73,6 +106,14 @@ final class PlayerEngine: ObservableObject {
         timePitch.pitch = clamped * 100
     }
 
+    func cycleRepeat() {
+        switch repeatMode {
+        case .off: repeatMode = .all
+        case .all: repeatMode = .one
+        case .one: repeatMode = .off
+        }
+    }
+
     func play(_ track: Track) {
         do {
             let audioFile = try AVAudioFile(forReading: track.url)
@@ -83,6 +124,7 @@ final class PlayerEngine: ObservableObject {
 
             startEngineIfNeeded()
             playerNode.stop()
+            seekOffset = 0
             playerNode.scheduleFile(audioFile, at: nil)
             playerNode.play()
 
@@ -95,6 +137,28 @@ final class PlayerEngine: ObservableObject {
             lastError = "Не удалось открыть трек: \(error.localizedDescription)"
             isPlaying = false
         }
+    }
+
+    func next() {
+        guard !playlist.isEmpty else { return }
+        guard let index = playlist.firstIndex(where: { $0 == current }) else {
+            play(playlist[0])
+            return
+        }
+        play(playlist[(index + 1) % playlist.count])
+    }
+
+    func previous() {
+        if currentTime > 3 {
+            seek(to: 0)
+            return
+        }
+        guard !playlist.isEmpty else { return }
+        guard let index = playlist.firstIndex(where: { $0 == current }) else {
+            play(playlist[0])
+            return
+        }
+        play(playlist[(index - 1 + playlist.count) % playlist.count])
     }
 
     func toggle() {
@@ -120,29 +184,40 @@ final class PlayerEngine: ObservableObject {
         if startFrame < file.length {
             let frames = AVAudioFrameCount(file.length - startFrame)
             playerNode.scheduleSegment(file, startingFrame: startFrame, frameCount: frames, at: nil)
+            seekOffset = target
+        } else {
+            seekOffset = duration
         }
         currentTime = target
         if wasPlaying { playerNode.play() }
         updateNowPlaying()
     }
 
-    func skip(_ seconds: TimeInterval) {
-        seek(to: currentTime + seconds)
-    }
-
     private func tick() {
         guard isPlaying, let file else { return }
         guard let nodeTime = playerNode.lastRenderTime,
               let playerTime = playerNode.playerTime(forNodeTime: nodeTime) else { return }
-        let elapsed = Double(playerTime.sampleTime) / file.processingFormat.sampleRate
+        let elapsed = seekOffset + Double(playerTime.sampleTime) / file.processingFormat.sampleRate
         currentTime = min(max(elapsed, 0), duration)
+
+        if duration > 0, currentTime >= duration - 0.08 {
+            switch repeatMode {
+            case .one: seek(to: 0)
+            case .all: next()
+            case .off:
+                playerNode.pause()
+                isPlaying = false
+            }
+        }
         updateNowPlaying()
     }
 
     private func makeInfo(for track: Track, sampleRate: Double) -> String {
         let bytes = (try? FileManager.default.attributesOfItem(atPath: track.url.path)[.size] as? NSNumber)?.doubleValue ?? 0
-        let bitrate = duration > 0 ? Int(bytes * 8 / duration / 1000) : 0
-        return String(format: "MP3 • %d кбит/с • %.1f кГц", bitrate, sampleRate / 1000)
+        let kiloBytes = bytes / 1000
+        let rate = duration > 0 ? Int(kiloBytes * 8 / duration) : 0
+        return String(format: "%@ • %d кБит/с • %.1f кГц",
+                      track.url.pathExtension.uppercased(), rate, sampleRate / 1000)
     }
 
     private func configureSession() {

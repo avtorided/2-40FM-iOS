@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import UIKit
 import UniformTypeIdentifiers
 
 @MainActor
@@ -106,6 +107,12 @@ final class Library: ObservableObject {
                     result.title = value
                 } else if item.commonKey == .commonKeyArtist, let value = item.value as? String {
                     result.artist = value
+                } else if item.commonKey == .commonKeyArtwork {
+                    if let data = item.value as? Data {
+                        result.artworkData = data
+                    } else if let image = item.value as? UIImage {
+                        result.artworkData = image.pngData()
+                    }
                 }
             }
         } catch {
