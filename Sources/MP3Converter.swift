@@ -7,12 +7,15 @@ enum MP3ConversionError: LocalizedError {
     case invalidSource
     case lameFailed
     case writeFailed
+    case invalidLameOutput(Int)
 
     var errorDescription: String? {
         switch self {
         case .invalidSource: return "Не удалось прочитать M4A"
         case .lameFailed: return "LAME не смог инициализировать кодировщик"
         case .writeFailed: return "Не удалось записать MP3"
+        case .invalidLameOutput(let bytes):
+            return "LAME выдал нечитаемый поток (\(bytes) байт) — проверь частоту/каналы"
         }
     }
 }
@@ -49,6 +52,7 @@ enum MP3Converter {
         // Мы сами пишем ID3v2.3 — отключаем автоматический тег LAME, чтобы не было двух заголовков.
         lame_set_write_id3tag_automatic(lame, 0)
         lame_set_in_samplerate(lame, 44100)
+        lame_set_out_samplerate(lame, 44100)
         lame_set_num_channels(lame, 2)
         lame_set_brate(lame, Self.nearestBitrate(bitrate))
         lame_set_quality(lame, 2)
@@ -79,8 +83,6 @@ enum MP3Converter {
         flush.deallocate()
 
         let (title, artist, artwork) = await metadata(of: source)
-        let tagged = addID3(to: mp3, title: title, artist: artist, artwork: artwork)
-
         let baseName = [artist, title]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
@@ -90,10 +92,22 @@ enum MP3Converter {
             .replacingOccurrences(of: ":", with: " -")
         let destination = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(safeName).mp3")
+
+        // 1) Проверяем «сырой» поток LAME отдельно от ID3.
+        do {
+            try mp3.write(to: destination)
+            _ = try AVAudioFile(forReading: destination)
+        } catch {
+            throw MP3ConversionError.invalidLameOutput(mp3.count)
+        }
+
+        // 2) Пишем ID3; если Core Audio не примет тегированный файл — откатываемся к чистому MP3.
+        let tagged = addID3(to: mp3, title: title, artist: artist, artwork: artwork)
         do {
             try tagged.write(to: destination)
+            _ = try AVAudioFile(forReading: destination)
         } catch {
-            throw MP3ConversionError.writeFailed
+            try? mp3.write(to: destination)
         }
         return destination
     }

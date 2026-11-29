@@ -34,7 +34,7 @@ struct NowPlayingView: View {
                     }
                     .buttonStyle(.borderless)
                     Spacer()
-                    Text("2:40 FM v38.1.0.20")
+                    Text("2:40 FM v38.1.0.21")
                         .font(.headline)
                         .foregroundStyle(.white.opacity(0.8))
                     Spacer()
