@@ -33,7 +33,7 @@ struct MarqueeText: View {
                     }
                 }
         }
-        .frame(maxWidth: .infinity, minWidth: 0)
+        .frame(minWidth: 0, maxWidth: .infinity)
         .frame(height: 30)
         .clipped()
     }
