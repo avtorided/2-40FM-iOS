@@ -35,7 +35,7 @@ struct AndroidPlayerView: View {
                         Button { dismiss() } label: { Image(systemName: "chevron.down") }
                         .buttonStyle(.borderless)
                         Spacer()
-                        Text("2:40 FM v38.1.0.18")
+                        Text("2:40 FM v38.1.0.19")
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.6))
                         Spacer()

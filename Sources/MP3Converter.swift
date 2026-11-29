@@ -21,6 +21,13 @@ enum MP3ConversionError: LocalizedError {
 enum MP3Converter {
     static let bitrates = [128, 144, 160, 176, 192, 224, 240, 256, 296, 320]
 
+    /// LAME (MPEG-1 Layer III) понимает только стандартные значения CBR.
+    private static let validBitrates = [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
+
+    private static func nearestBitrate(_ requested: Int) -> Int32 {
+        Int32(validBitrates.min { abs($0 - requested) < abs($1 - requested) } ?? 192)
+    }
+
     static func convertM4AToMP3(_ source: URL, bitrate: Int) async throws -> URL {
         let file: AVAudioFile
         do {
@@ -41,7 +48,7 @@ enum MP3Converter {
         guard let lame = lame_init() else { throw MP3ConversionError.lameFailed }
         lame_set_in_samplerate(lame, 44100)
         lame_set_num_channels(lame, 2)
-        lame_set_brate(lame, Int32(bitrate))
+        lame_set_brate(lame, Self.nearestBitrate(bitrate))
         lame_set_quality(lame, 2)
         lame_init_params(lame)
         defer { lame_close(lame) }
@@ -72,8 +79,15 @@ enum MP3Converter {
         let (title, artist, artwork) = await metadata(of: source)
         let tagged = addID3(to: mp3, title: title, artist: artist, artwork: artwork)
 
+        let baseName = [artist, title]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " - ")
+        var safeName = baseName.isEmpty ? "converted" : baseName
+        safeName = safeName.replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: " -")
         let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(UUID().uuidString).mp3")
+            .appendingPathComponent("\(safeName).mp3")
         do {
             try tagged.write(to: destination)
         } catch {
