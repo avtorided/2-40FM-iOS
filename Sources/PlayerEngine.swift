@@ -37,6 +37,13 @@ final class PlayerEngine: ObservableObject {
 
     var tracks: [Track] { playlist }
     @Published var repeatMode: RepeatMode = .off
+    @Published var loopA: TimeInterval?
+    @Published var loopB: TimeInterval?
+    static let m4aBitrates = [128, 144, 160, 176, 192, 224, 240, 256, 296, 320]
+
+    @Published var m4aBitrate: Int {
+        didSet { UserDefaults.standard.set(m4aBitrate, forKey: "m4aBitrate") }
+    }
     @Published var cardTheme: CardTheme {
         didSet { UserDefaults.standard.set(cardTheme.rawValue, forKey: "cardTheme") }
     }
@@ -66,6 +73,8 @@ final class PlayerEngine: ObservableObject {
         speed = (0.5...2.0).contains(savedSpeed) ? savedSpeed : 1.0
         let savedTheme = UserDefaults.standard.string(forKey: "cardTheme") ?? ""
         cardTheme = CardTheme(rawValue: savedTheme) ?? .twoFortyFM
+        let savedBitrate = UserDefaults.standard.integer(forKey: "m4aBitrate")
+        m4aBitrate = Self.m4aBitrates.contains(savedBitrate) ? savedBitrate : 192
 
         configureSession()
         setupEngine()
@@ -267,6 +276,10 @@ final class PlayerEngine: ObservableObject {
         updateNowPlaying()
     }
 
+    func setLoopA() { loopA = currentTime }
+    func setLoopB() { loopB = currentTime }
+    func clearLoops() { loopA = nil; loopB = nil }
+
     func cycleRepeat() {
         switch repeatMode {
         case .off: repeatMode = .all
@@ -380,6 +393,11 @@ final class PlayerEngine: ObservableObject {
         }
         let elapsed = seekOffset + Double(sample) / file.processingFormat.sampleRate
         currentTime = min(max(elapsed, 0), duration)
+
+        if let a = loopA, let b = loopB, b > a, currentTime >= b {
+            seek(to: a)
+            return
+        }
 
         if duration > 0, currentTime >= duration - 0.2 {
             switch repeatMode {

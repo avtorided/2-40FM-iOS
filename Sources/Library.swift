@@ -60,11 +60,18 @@ final class Library: ObservableObject {
                     try copyToDocuments(track.url)
                 }
             } else {
-                guard url.pathExtension.lowercased() == "mp3" else {
-                    lastError = "Нужен MP3-файл или папка с MP3"
-                    return
+                let ext = url.pathExtension.lowercased()
+                if ext == "m4a" {
+                    let bitrate = UserDefaults.standard.integer(forKey: "m4aBitrate")
+                    let converted = try await MP3Converter.convertM4AToMP3(url, bitrate: bitrate)
+                    try copyToDocuments(converted)
+                } else {
+                    guard ext == "mp3" else {
+                        lastError = "Нужен MP3/M4A-файл или папка с ними"
+                        return
+                    }
+                    try copyToDocuments(url)
                 }
-                try copyToDocuments(url)
             }
             await rescan()
         } catch {

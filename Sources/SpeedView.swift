@@ -86,6 +86,40 @@ struct SpeedView: View {
                         .pickerStyle(.segmented)
                     }
 
+                    Divider()
+
+                    VStack(spacing: 8) {
+                        Text("Повтор A/B").font(.headline)
+                        HStack(spacing: 10) {
+                            Button("Метка A") { player.setLoopA() }
+                            Button("Метка B") { player.setLoopB() }
+                            Button("Сбросить") { player.clearLoops() }
+                        }
+                        .buttonStyle(.bordered)
+                        Text("A: \(player.loopA.map { formatTime($0) } ?? "—")   B: \(player.loopB.map { formatTime($0) } ?? "—")")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Divider()
+
+                    VStack(spacing: 8) {
+                        Text("M4A → MP3").font(.headline)
+                        Picker("Битрейт", selection: Binding(
+                            get: { player.m4aBitrate },
+                            set: { player.m4aBitrate = $0 }
+                        )) {
+                            ForEach(PlayerEngine.m4aBitrates, id: \.self) { rate in
+                                Text("\(rate) кБит/с").tag(rate)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        Text("44.1 кГц, ID3 и обложка сохраняются. Для кодирования MP3 нужен LAME (framework/static lib).")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+
                     Text("Тон меняется вместе со скоростью автоматически — отдельный слайдер тональности убран.")
                         .font(.caption)
                         .foregroundStyle(.secondary)

@@ -19,7 +19,7 @@ struct PlaylistCapsuleView: View {
                 .layoutPriority(1)
             }
             .frame(maxWidth: .infinity)
-            .multilineTextAlignment(.center)
+            .multilineTextAlignment(.leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .background(.white.opacity(0.09), in: Capsule())

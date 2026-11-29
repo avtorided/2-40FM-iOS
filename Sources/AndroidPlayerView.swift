@@ -6,6 +6,11 @@ struct AndroidPlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showSettings = false
 
+    private var loopRange: ClosedRange<Double>? {
+        guard let a = player.loopA, let b = player.loopB, b > a else { return nil }
+        return a...b
+    }
+
     private var progressPercent: Int {
         guard player.duration > 0 else { return 0 }
         return Int((player.currentTime / player.duration) * 100)
@@ -30,7 +35,7 @@ struct AndroidPlayerView: View {
                         Button { dismiss() } label: { Image(systemName: "chevron.down") }
                         .buttonStyle(.borderless)
                         Spacer()
-                        Text("2:40 FM v38.1.0.15")
+                        Text("2:40 FM v38.1.0.16")
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.6))
                         Spacer()
@@ -121,7 +126,8 @@ struct AndroidPlayerView: View {
                             value: Binding(get: { player.currentTime }, set: { player.seek(to: $0) }),
                             range: 0...max(player.duration, 1),
                             color: .yellow,
-                            height: 12
+                            height: 12,
+                            loopRange: loopRange
                         )
                         .padding(.horizontal, 4)
                     } else {

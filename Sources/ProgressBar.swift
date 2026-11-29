@@ -6,6 +6,7 @@ struct ProgressBar: View {
     let range: ClosedRange<Double>
     var color: Color = .musicRed
     var height: CGFloat = 10
+    var loopRange: ClosedRange<Double>? = nil
 
     var body: some View {
         GeometryReader { geo in
@@ -17,6 +18,14 @@ struct ProgressBar: View {
                 RoundedRectangle(cornerRadius: height / 2)
                     .fill(color)
                     .frame(width: geo.size.width * CGFloat(fraction))
+                if let loopRange {
+                    let lower = min(max((loopRange.lowerBound - range.lowerBound) / span, 0), 1)
+                    let upper = min(max((loopRange.upperBound - range.lowerBound) / span, 0), 1)
+                    RoundedRectangle(cornerRadius: height / 2)
+                        .fill(Color.blue)
+                        .frame(width: geo.size.width * CGFloat(max(0, upper - lower)))
+                        .offset(x: geo.size.width * CGFloat(lower))
+                }
             }
             .frame(height: height)
             .contentShape(Rectangle())

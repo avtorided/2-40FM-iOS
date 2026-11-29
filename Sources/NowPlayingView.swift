@@ -5,6 +5,11 @@ struct NowPlayingView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showSettings = false
 
+    private var loopRange: ClosedRange<Double>? {
+        guard let a = player.loopA, let b = player.loopB, b > a else { return nil }
+        return a...b
+    }
+
     private var progressPercent: Int {
         guard player.duration > 0 else { return 0 }
         return Int((player.currentTime / player.duration) * 100)
@@ -22,14 +27,15 @@ struct NowPlayingView: View {
 
             ArtworkBackgroundView(track: player.current)
 
-            VStack(spacing: 12) {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 12) {
                 HStack {
                     Button { dismiss() } label: {
                         Image(systemName: "chevron.down").font(.title3)
                     }
                     .buttonStyle(.borderless)
                     Spacer()
-                    Text("2:40 FM v38.1.0.15")
+                    Text("2:40 FM v38.1.0.16")
                         .font(.headline)
                         .foregroundStyle(.white.opacity(0.8))
                     Spacer()
@@ -91,7 +97,8 @@ struct NowPlayingView: View {
                         value: Binding(get: { player.currentTime }, set: { player.seek(to: $0) }),
                         range: 0...max(player.duration, 1),
                         color: .white,
-                        height: 12
+                        height: 12,
+                        loopRange: loopRange
                     )
                     .padding(.horizontal, 16)
 
@@ -135,6 +142,8 @@ struct NowPlayingView: View {
                         .foregroundStyle(.white.opacity(0.8))
                     Spacer()
                 }
+                }
+                .frame(maxWidth: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
