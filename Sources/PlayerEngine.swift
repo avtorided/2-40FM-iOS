@@ -289,6 +289,13 @@ final class PlayerEngine: ObservableObject {
     }
 
     func play(_ track: Track) {
+        let reachable = try? track.url.checkResourceIsReachable()
+        if reachable != true {
+            lastError = "Файл недоступен: \(track.url.path)"
+            return
+        }
+        print("[2:40 FM] play: \(track.url.path)")
+
         do {
             let audioFile = try AVAudioFile(forReading: track.url)
             file = audioFile

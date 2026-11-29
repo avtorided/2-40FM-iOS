@@ -46,6 +46,8 @@ enum MP3Converter {
         }
 
         guard let lame = lame_init() else { throw MP3ConversionError.lameFailed }
+        // Мы сами пишем ID3v2.3 — отключаем автоматический тег LAME, чтобы не было двух заголовков.
+        lame_set_write_id3tag_automatic(lame, 0)
         lame_set_in_samplerate(lame, 44100)
         lame_set_num_channels(lame, 2)
         lame_set_brate(lame, Self.nearestBitrate(bitrate))

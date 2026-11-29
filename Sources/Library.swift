@@ -64,7 +64,13 @@ final class Library: ObservableObject {
                 if ext == "m4a" {
                     let bitrate = UserDefaults.standard.integer(forKey: "m4aBitrate")
                     let converted = try await MP3Converter.convertM4AToMP3(url, bitrate: bitrate)
-                    try copyToDocuments(converted)
+                    let destination = try copyToDocuments(converted, overwrite: true)
+                    do {
+                        _ = try AVAudioFile(forReading: destination)
+                    } catch {
+                        lastError = "Сконвертированный файл не читается: \(error.localizedDescription)"
+                        try? FileManager.default.removeItem(at: destination)
+                    }
                 } else {
                     guard ext == "mp3" else {
                         lastError = "Нужен MP3/M4A-файл или папка с ними"
@@ -79,11 +85,18 @@ final class Library: ObservableObject {
         }
     }
 
-    private func copyToDocuments(_ source: URL) throws {
+    @discardableResult
+    private func copyToDocuments(_ source: URL, overwrite: Bool = false) throws -> URL {
         let fm = FileManager.default
         try fm.createDirectory(at: documentsURL, withIntermediateDirectories: true, attributes: nil)
         let destination = documentsURL.appendingPathComponent(source.lastPathComponent)
-        guard !fm.fileExists(atPath: destination.path) else { return }
+        if fm.fileExists(atPath: destination.path) {
+            if overwrite {
+                try fm.removeItem(at: destination)
+            } else {
+                return destination
+            }
+        }
 
         do {
             try fm.copyItem(at: source, to: destination)
@@ -92,6 +105,7 @@ final class Library: ObservableObject {
             let data = try Data(contentsOf: source)
             try data.write(to: destination, options: .atomic)
         }
+        return destination
     }
 
     private func collectMP3(in root: URL) -> [Track] {
