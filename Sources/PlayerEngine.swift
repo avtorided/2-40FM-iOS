@@ -368,7 +368,11 @@ final class PlayerEngine: ObservableObject {
             return
         }
         guard let nodeTime = playerNode.lastRenderTime,
-              let playerTime = playerNode.playerTime(forNodeTime: nodeTime) else { return }
+              let playerTime = playerNode.playerTime(forNodeTime: nodeTime) else {
+            stalledTicks += 1
+            if stalledTicks >= 4 { recoverPlayback() }
+            return
+        }
         let sample = playerTime.sampleTime
         if sample == lastSampleTime {
             stalledTicks += 1
@@ -405,7 +409,9 @@ final class PlayerEngine: ObservableObject {
         guard let file, isPlaying else { return }
         let saved = currentTime
         stalledTicks = 0
+        lastSampleTime = -1
         playerNode.stop()
+        try? AVAudioSession.sharedInstance().setActive(true)
         ensureEngineRunning()
         let sampleRate = file.processingFormat.sampleRate
         let startFrame = AVAudioFramePosition(saved * sampleRate)
@@ -444,9 +450,18 @@ final class PlayerEngine: ObservableObject {
         guard let data = track.artworkData else { return }
         Task.detached(priority: .utility) {
             guard let image = UIImage(data: data), let ci = CIImage(image: image) else { return }
-            let blurred = ci.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 22])
+            // Урезаем края ~25 %, затем размываем всего на 10 px и растягиваем на экран.
+            let extent = ci.extent
+            let crop = CGRect(
+                x: extent.origin.x + extent.width * 0.125,
+                y: extent.origin.y + extent.height * 0.125,
+                width: extent.width * 0.75,
+                height: extent.height * 0.75
+            )
+            let blurred = ci.cropped(to: crop)
+                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 10])
             let context = CIContext()
-            guard let cg = context.createCGImage(blurred, from: ci.extent) else { return }
+            guard let cg = context.createCGImage(blurred, from: crop) else { return }
             let png = UIImage(cgImage: cg).pngData()
             await MainActor.run { self.blurredArtworkData = png }
         }

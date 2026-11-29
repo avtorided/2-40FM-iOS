@@ -56,8 +56,7 @@ struct ArtworkBackgroundView: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
-                    .opacity(0.4)
-                    .scaleEffect(1.2)
+                    .opacity(0.35)
             } else {
                 LinearGradient(
                     colors: [Color(hue: hue, saturation: 0.7, brightness: 0.6),
@@ -65,11 +64,10 @@ struct ArtworkBackgroundView: View {
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
-                .blur(radius: 30)
-                .opacity(0.35)
+                .opacity(0.25)
             }
         }
-        .ignoresSafeArea()
+        .frame(width: ScreenMetrics.contentWidth)
         .allowsHitTesting(false)
     }
 }

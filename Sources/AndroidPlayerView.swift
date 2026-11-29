@@ -31,7 +31,7 @@ struct AndroidPlayerView: View {
                         Button { dismiss() } label: { Image(systemName: "chevron.down") }
                         .buttonStyle(.borderless)
                         Spacer()
-                        Text("2:40 FM v38.1.0.12")
+                        Text("2:40 FM v38.1.0.13")
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.6))
                         Spacer()
@@ -44,7 +44,7 @@ struct AndroidPlayerView: View {
                         PlaylistCapsuleView()
 
                         ZStack {
-                            ArtworkView(track: track, size: min(320, UIScreen.main.bounds.width - 48))
+                            ArtworkView(track: track, size: min(320, ScreenMetrics.contentWidth - 48))
                             Circle()
                                 .fill(Color.black.opacity(0.22))
                                 .frame(width: 60, height: 60)

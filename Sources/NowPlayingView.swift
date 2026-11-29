@@ -33,7 +33,7 @@ struct NowPlayingView: View {
                         }
                         .buttonStyle(.borderless)
                         Spacer()
-                        Text("2:40 FM v38.1.0.12")
+                        Text("2:40 FM v38.1.0.13")
                             .font(.headline)
                             .foregroundStyle(.white.opacity(0.8))
                         Spacer()
@@ -48,7 +48,7 @@ struct NowPlayingView: View {
                         PlaylistCapsuleView()
 
                         ZStack {
-                            ArtworkView(track: track, size: min(340, UIScreen.main.bounds.width - 48))
+                            ArtworkView(track: track, size: min(340, ScreenMetrics.contentWidth - 48))
                             HStack(spacing: 0) {
                                 Color.clear
                                     .contentShape(Rectangle())
