@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Бегущая строка для длинных названий/исполнителей — без многоточий.
+/// Бегущая строка: если текст не помещается, стартует от правого края и уходит влево.
 struct MarqueeText: View {
     let text: String
     let font: Font
@@ -8,7 +8,7 @@ struct MarqueeText: View {
     var alignment: Alignment = .leading
 
     @State private var offset: CGFloat = 0
-    private let timer = Timer.publish(every: 0.03, on: .main, in: .common).autoconnect()
+    private let timer = Timer.publish(every: 0.02, on: .main, in: .common).autoconnect()
 
     private var textWidth: CGFloat {
         CGFloat(text.count) * 9
@@ -16,21 +16,25 @@ struct MarqueeText: View {
 
     var body: some View {
         GeometryReader { geo in
+            let needsScroll = textWidth > geo.size.width - 4
             Text(text)
                 .font(font)
                 .foregroundStyle(color)
                 .fixedSize()
                 .offset(x: offset)
-                .frame(width: geo.size.width, alignment: alignment)
+                .frame(width: geo.size.width, alignment: needsScroll ? .leading : alignment)
                 .clipped()
+                .onAppear { offset = needsScroll ? geo.size.width : 0 }
+                .onChange(of: text) { _ in offset = needsScroll ? geo.size.width : 0 }
                 .onReceive(timer) { _ in
-                    guard textWidth > geo.size.width else {
+                    guard needsScroll else {
                         offset = 0
                         return
                     }
-                    offset -= 0.8
-                    if offset < -(textWidth + 24) {
+                    if offset <= -(textWidth + 24) {
                         offset = geo.size.width
+                    } else {
+                        offset -= 0.7
                     }
                 }
         }

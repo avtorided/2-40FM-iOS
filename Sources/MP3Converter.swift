@@ -1,19 +1,153 @@
 import Foundation
+import AVFoundation
+import UIKit
+import LAME
 
 enum MP3ConversionError: LocalizedError {
-    case lameRequired
+    case invalidSource
+    case lameFailed
+    case writeFailed
 
     var errorDescription: String? {
-        "Для M4A → MP3 нужна библиотека LAME (libmp3lame.a или XCFramework). Встроенного MP3-энкодера у iOS нет."
+        switch self {
+        case .invalidSource: return "Не удалось прочитать M4A"
+        case .lameFailed: return "LAME не смог инициализировать кодировщик"
+        case .writeFailed: return "Не удалось записать MP3"
+        }
     }
 }
 
-/// Каркас конвертера. Реальная реализация появится после подключения LAME.
+/// Конвертация M4A → MP3 через LAME: 44.1 кГц, CBR из заданного списка, ID3v2.3 с тегами и обложкой.
 enum MP3Converter {
+    static let bitrates = [128, 144, 160, 176, 192, 224, 240, 256, 296, 320]
+
     static func convertM4AToMP3(_ source: URL, bitrate: Int) async throws -> URL {
-        // TODO: подключить LAME (lame_encode_buffer_interleaved), 44100 Гц, записать ID3v2.3 с тегами и APIC.
-        _ = source
-        _ = bitrate
-        throw MP3ConversionError.lameRequired
+        let file: AVAudioFile
+        do {
+            file = try AVAudioFile(forReading: source, commonFormat: .pcmFormatFloat32, interleaved: false)
+        } catch {
+            throw MP3ConversionError.invalidSource
+        }
+
+        guard let outputFormat = AVAudioFormat(
+            commonFormat: .pcmFormatFloat32,
+            sampleRate: 44100,
+            channels: 2,
+            interleaved: true
+        ), let converter = AVAudioConverter(from: file.processingFormat, to: outputFormat) else {
+            throw MP3ConversionError.lameFailed
+        }
+
+        guard let lame = lame_init() else { throw MP3ConversionError.lameFailed }
+        lame_set_in_samplerate(lame, 44100)
+        lame_set_num_channels(lame, 2)
+        lame_set_brate(lame, Int32(bitrate))
+        lame_set_quality(lame, 2)
+        lame_init_params(lame)
+        defer { lame_close(lame) }
+
+        var mp3 = Data()
+        while file.framePosition < file.length {
+            let input = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 4096)!
+            try file.read(into: input)
+            let output = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: 4096)!
+            try converter.convert(to: output, from: input)
+
+            let frames = Int(output.frameLength)
+            guard frames > 0, let pcm = output.floatChannelData?[0] else { continue }
+            let capacity = frames * 4 + 7200
+            let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: capacity)
+            let written = lame_encode_buffer_interleaved_ieee_float(
+                lame, pcm, Int32(frames), buffer, Int32(capacity)
+            )
+            if written > 0 { mp3.append(buffer, count: Int(written)) }
+            buffer.deallocate()
+        }
+
+        let flush = UnsafeMutablePointer<UInt8>.allocate(capacity: 7200)
+        let flushed = lame_encode_flush(lame, flush, 7200)
+        if flushed > 0 { mp3.append(flush, count: Int(flushed)) }
+        flush.deallocate()
+
+        let (title, artist, artwork) = await metadata(of: source)
+        let tagged = addID3(to: mp3, title: title, artist: artist, artwork: artwork)
+
+        let destination = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(UUID().uuidString).mp3")
+        do {
+            try tagged.write(to: destination)
+        } catch {
+            throw MP3ConversionError.writeFailed
+        }
+        return destination
+    }
+
+    private static func metadata(of url: URL) async -> (String?, String?, Data?) {
+        let asset = AVAsset(url: url)
+        var title: String?
+        var artist: String?
+        var artwork: Data?
+        do {
+            let items = try await asset.load(.metadata)
+            for item in items {
+                if item.commonKey == .commonKeyTitle, let value = item.value as? String { title = value }
+                if item.commonKey == .commonKeyArtist, let value = item.value as? String { artist = value }
+                if item.commonKey == .commonKeyArtwork {
+                    artwork = item.value as? Data ?? item.dataValue
+                }
+            }
+        } catch {
+            // Без тегов — имя файла останется названием.
+        }
+        return (title, artist, artwork)
+    }
+
+    private static func synchsafe(_ value: Int) -> [UInt8] {
+        [
+            UInt8((value >> 21) & 0x7F),
+            UInt8((value >> 14) & 0x7F),
+            UInt8((value >> 7) & 0x7F),
+            UInt8(value & 0x7F)
+        ]
+    }
+
+    private static func frame(_ id: String, payload: Data) -> Data {
+        var result = Data(id.utf8)
+        let size = UInt32(payload.count).bigEndian
+        result.append(contentsOf: withUnsafeBytes(of: size) { Array($0) })
+        result.append(contentsOf: [0, 0])
+        result.append(payload)
+        return result
+    }
+
+    private static func addID3(to mp3: Data, title: String?, artist: String?, artwork: Data?) -> Data {
+        var frames = Data()
+        if let title {
+            var payload = Data([0])
+            payload.append(Data(title.utf8))
+            frames.append(frame("TIT2", payload))
+        }
+        if let artist {
+            var payload = Data([0])
+            payload.append(Data(artist.utf8))
+            frames.append(frame("TPE1", payload))
+        }
+        if let artwork {
+            var payload = Data([0])
+            payload.append(Data("image/jpeg\0".utf8))
+            payload.append(3)   // front cover
+            payload.append(0)   // description terminator
+            payload.append(artwork)
+            frames.append(frame("APIC", payload))
+        }
+        guard !frames.isEmpty else { return mp3 }
+
+        var header = Data("ID3".utf8)
+        header.append(contentsOf: [3, 0])
+        header.append(contentsOf: synchsafe(frames.count))
+        var result = header
+        result.append(frames)
+        result.append(mp3)
+        return result
     }
 }

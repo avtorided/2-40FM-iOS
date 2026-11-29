@@ -9,8 +9,13 @@ options:
 
 settings:
   SWIFT_VERSION: "5.0"
-  MARKETING_VERSION: "38.1.0.17"
-  CURRENT_PROJECT_VERSION: "27"
+  MARKETING_VERSION: "38.1.0.18"
+  CURRENT_PROJECT_VERSION: "28"
+
+packages:
+  LAME:
+    url: https://github.com/BB9z/LAME-xcframework.git
+    from: "3.100.3"
 
 targets:
   TwoFortyFM:
@@ -24,6 +29,9 @@ targets:
       TARGETED_DEVICE_FAMILY: "1"
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       CODE_SIGNING_ALLOWED: NO
+    dependencies:
+      - package: LAME
+        product: LAME
     info:
       # XcodeGen требует path даже при генерации Info.plist из properties.
       # Сюда он записывает сгенерированный plist (не ссылка на существующий файл).

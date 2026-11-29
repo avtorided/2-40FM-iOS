@@ -27,15 +27,14 @@ struct NowPlayingView: View {
 
             ArtworkBackgroundView(track: player.current)
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 12) {
+            VStack(spacing: 12) {
                 HStack {
                     Button { dismiss() } label: {
                         Image(systemName: "chevron.down").font(.title3)
                     }
                     .buttonStyle(.borderless)
                     Spacer()
-                    Text("2:40 FM v38.1.0.17")
+                    Text("2:40 FM v38.1.0.18")
                         .font(.headline)
                         .foregroundStyle(.white.opacity(0.8))
                     Spacer()
