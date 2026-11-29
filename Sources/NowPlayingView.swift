@@ -12,6 +12,7 @@ struct NowPlayingView: View {
 
     var body: some View {
         ZStack {
+            ArtworkBackgroundView(track: player.current)
             LinearGradient(
                 colors: [Color(hue: 0.52, saturation: 0.28, brightness: 0.16),
                          Color(hue: 0.92, saturation: 0.30, brightness: 0.10)],
@@ -28,7 +29,7 @@ struct NowPlayingView: View {
                         }
                         .buttonStyle(.borderless)
                         Spacer()
-                        Text("2:40 FM v38.1.0.9")
+                        Text("2:40 FM v38.0.10")
                             .font(.headline)
                             .foregroundStyle(.white.opacity(0.8))
                         Spacer()
@@ -40,18 +41,7 @@ struct NowPlayingView: View {
                     .foregroundStyle(.white)
 
                     if let track = player.current {
-                        VStack(spacing: 2) {
-                            Text("\(player.playlistIndex)/\(player.playlistCount) • \(player.playlistCount > 0 ? player.playlistIndex * 100 / player.playlistCount : 0) % • -\(formatTime(player.playlistRemaining))")
-                                .font(.caption2.weight(.semibold))
-                            Text("Следующий трек: \(player.nextTrackTitle)")
-                                .font(.caption2)
-                                .foregroundStyle(.white.opacity(0.8))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(.white.opacity(0.09), in: Capsule())
+                        PlaylistCapsuleView()
 
                         ZStack {
                             ArtworkView(track: track, size: min(380, UIScreen.main.bounds.width - 40))
@@ -77,8 +67,8 @@ struct NowPlayingView: View {
                                 )
                             }
                             Spacer(minLength: 4)
-                            VisualizerView(state: player.visualizer, height: 20)
-                                .frame(width: 30, height: 20, alignment: .center)
+                            MetalVisualizerView(state: player.visualizer, height: 20)
+                                .frame(width: 40, height: 20, alignment: .center)
                         }
                         .padding(.horizontal, 4)
 

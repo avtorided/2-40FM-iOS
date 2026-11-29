@@ -46,6 +46,27 @@ struct ArtworkView: View {
     }
 }
 
+struct ArtworkBackgroundView: View {
+    let track: Track?
+
+    var body: some View {
+        Group {
+            if let data = track?.artworkData, let image = UIImage(data: data) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .blur(radius: 55)
+                    .opacity(0.32)
+                    .scaleEffect(1.35)
+            } else {
+                Color.clear
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+}
+
 /// Ч:ММ:СС для треков длиннее часа, иначе М:СС.
 func formatTime(_ seconds: TimeInterval) -> String {
     let total = max(0, Int(seconds))

@@ -9,8 +9,8 @@ options:
 
 settings:
   SWIFT_VERSION: "5.0"
-  MARKETING_VERSION: "38.1.0.9"
-  CURRENT_PROJECT_VERSION: "9"
+  MARKETING_VERSION: "38.0.10"
+  CURRENT_PROJECT_VERSION: "10"
 
 targets:
   TwoFortyFM:

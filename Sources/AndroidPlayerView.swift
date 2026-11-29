@@ -31,7 +31,7 @@ struct AndroidPlayerView: View {
                         Button { dismiss() } label: { Image(systemName: "chevron.down") }
                         .buttonStyle(.borderless)
                         Spacer()
-                        Text("2:40 FM v38.1.0.9")
+                        Text("2:40 FM v38.0.10")
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.6))
                         Spacer()
@@ -41,32 +41,18 @@ struct AndroidPlayerView: View {
                     .foregroundStyle(.white)
 
                     if let track = player.current {
-                        VStack(spacing: 2) {
-                            Text("\(player.playlistIndex)/\(player.playlistCount) • \(player.playlistCount > 0 ? player.playlistIndex * 100 / player.playlistCount : 0) % • -\(formatTime(player.playlistRemaining))")
-                                .font(.caption2.weight(.semibold))
-                            Text("Следующий трек: \(player.nextTrackTitle)")
-                                .font(.caption2)
-                                .foregroundStyle(.white.opacity(0.8))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(Color.white.opacity(0.09), in: Capsule())
+                        PlaylistCapsuleView()
 
                         ZStack {
-                            Ellipse()
-                                .fill(LinearGradient(colors: [.gray.opacity(0.65), .gray.opacity(0.25)],
-                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(width: 300, height: 220)
+                            ArtworkView(track: track, size: min(320, UIScreen.main.bounds.width - 48))
                             Circle()
-                                .fill(Color.black.opacity(0.45))
-                                .frame(width: 70, height: 70)
+                                .fill(Color.black.opacity(0.22))
+                                .frame(width: 60, height: 60)
                             Circle()
-                                .fill(Color.gray.opacity(0.5))
-                                .frame(width: 24, height: 24)
+                                .fill(Color.gray.opacity(0.4))
+                                .frame(width: 18, height: 18)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 230)
+                        .frame(maxWidth: .infinity)
 
                         HStack(spacing: 44) {
                             Button { } label: { Image(systemName: "list.bullet") }

@@ -31,7 +31,11 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var playlistIndex = 0
     @Published private(set) var playlistCount = 0
     @Published private(set) var playlistRemaining: TimeInterval = 0
+    @Published private(set) var playlistPercent: Int = 0
     @Published private(set) var nextTrackTitle = "—"
+    let clock = PlaybackClock()
+
+    var tracks: [Track] { playlist }
     @Published var repeatMode: RepeatMode = .off
     @Published var cardTheme: CardTheme {
         didSet { UserDefaults.standard.set(cardTheme.rawValue, forKey: "cardTheme") }
@@ -53,6 +57,7 @@ final class PlayerEngine: ObservableObject {
     private var lastReportedSecond = -1
     private let levelBox = LevelBox()
     private var timer: AnyCancellable?
+    private var fastTimer: AnyCancellable?
 
     init() {
         let savedSpeed = UserDefaults.standard.float(forKey: "playbackSpeed")
@@ -70,6 +75,11 @@ final class PlayerEngine: ObservableObject {
         timer = Timer.publish(every: 0.5, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in self?.tick() }
+
+        // 60 Гц только для «плоского» времени — без @Published и без перерисовки SwiftUI.
+        fastTimer = Timer.publish(every: 1.0 / 60, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in self?.updateClock() }
     }
 
     private func setupEngine() {
@@ -205,20 +215,38 @@ final class PlayerEngine: ObservableObject {
         refreshPlaylistInfo()
     }
 
-    private func refreshPlaylistInfo() {
+    private func playlistTotals() -> (index: Int, total: TimeInterval, elapsed: TimeInterval, remaining: TimeInterval, percent: Int) {
         guard !playlist.isEmpty, let current else {
-            playlistIndex = 0
-            playlistCount = playlist.count
-            playlistRemaining = 0
-            nextTrackTitle = "—"
-            return
+            return (0, 0, 0, 0, 0)
         }
         let index = playlist.firstIndex(where: { $0 == current }) ?? 0
-        playlistIndex = index + 1
+        let total = playlist.reduce(TimeInterval(0)) { $0 + ($1.duration ?? 0) }
+        let before = playlist[..<index].reduce(TimeInterval(0)) { $0 + ($1.duration ?? 0) }
+        let elapsed = min(before + currentTime, total)
+        return (index, total, elapsed, max(0, total - elapsed), total > 0 ? Int(elapsed / total * 100) : 0)
+    }
+
+    private func refreshPlaylistInfo() {
+        let info = playlistTotals()
+        playlistIndex = playlist.isEmpty ? 0 : info.index + 1
         playlistCount = playlist.count
-        let total = playlist[index...].reduce(TimeInterval(0)) { $0 + ($1.duration ?? 0) }
-        playlistRemaining = max(0, total - currentTime)
-        nextTrackTitle = playlist[(index + 1) % playlist.count].title
+        playlistRemaining = info.remaining
+        playlistPercent = info.percent
+        nextTrackTitle = playlist.isEmpty ? "—" : playlist[(info.index + 1) % playlist.count].title
+        clock.playlistRemaining = info.remaining
+        clock.playlistPercent = info.percent
+    }
+
+    private func updateClock() {
+        guard let file, playerNode.isPlaying,
+              let nodeTime = playerNode.lastRenderTime,
+              let playerTime = playerNode.playerTime(forNodeTime: nodeTime) else { return }
+        let elapsed = seekOffset + Double(playerTime.sampleTime) / file.processingFormat.sampleRate
+        clock.currentTime = min(max(elapsed, 0), duration)
+        let info = playlistTotals()
+        let remaining = max(0, info.remaining - (clock.currentTime - currentTime))
+        clock.playlistRemaining = remaining
+        clock.playlistPercent = info.total > 0 ? Int(min(info.elapsed + (clock.currentTime - currentTime), info.total) / info.total * 100) : 0
     }
 
     func setSpeed(_ value: Float) {
