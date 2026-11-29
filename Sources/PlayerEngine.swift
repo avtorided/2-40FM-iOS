@@ -67,13 +67,14 @@ final class PlayerEngine: ObservableObject {
 
         // FFT-визуализатор: обновляем levels не чаще 10 раз в секунду.
         let box = levelBox
-        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self, weak box] buffer, _ in
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self, weak box] buffer, _ in
             guard let box, let data = buffer.floatChannelData?[0] else { return }
             let now = Date().timeIntervalSince1970
-            guard now - box.lastUpdate > 0.1 else { return }
+            // Возвращаем 60 FPS: батарею съедал не визуализатор, а лавина импорта.
+            guard now - box.lastUpdate > 1.0 / 60 else { return }
             box.lastUpdate = now
 
-            let count = min(Int(buffer.frameLength), 2048)
+            let count = min(Int(buffer.frameLength), 1024)
             let samples = (0..<count).map { data[$0] }
             let magnitudes = FFT.magnitudes(samples)
             let peak = magnitudes.max() ?? 1
@@ -108,12 +109,13 @@ final class PlayerEngine: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
+                // НЕ вызываем setCategory/setActive здесь — это порождает новое route change и вешает main thread.
                 self.startEngineIfNeeded()
-                self.configureSession()
-                if self.wasPlayingBeforeInterruption {
+                if self.wasPlayingBeforeInterruption && !self.playerNode.isPlaying {
                     self.playerNode.play()
-                    self.wasPlayingBeforeInterruption = false
+                    self.isPlaying = true
                 }
+                self.wasPlayingBeforeInterruption = false
             }
         }
 
@@ -132,13 +134,13 @@ final class PlayerEngine: ObservableObject {
                     self.playerNode.pause()
                     self.isPlaying = false
                 case .ended:
-                    self.configureSession()
+                    try? AVAudioSession.sharedInstance().setActive(true)
                     self.startEngineIfNeeded()
-                    if self.wasPlayingBeforeInterruption {
+                    if self.wasPlayingBeforeInterruption && !self.playerNode.isPlaying {
                         self.playerNode.play()
                         self.isPlaying = true
-                        self.wasPlayingBeforeInterruption = false
                     }
+                    self.wasPlayingBeforeInterruption = false
                 }
             }
         }

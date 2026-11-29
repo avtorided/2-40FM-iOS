@@ -21,9 +21,20 @@ struct NowPlayingView: View {
             .ignoresSafeArea()
 
             VStack(spacing: 14) {
-                Text("2:40 FM v38.1.0.6")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.75))
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.down")
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.borderless)
+                    Spacer()
+                    Text("2:40 FM v38.1.0.7")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.75))
+                    Spacer()
+                    Image(systemName: "chevron.down").opacity(0)
+                }
+                .padding(.horizontal, 4)
 
                 if let track = player.current {
                     ZStack {
@@ -76,11 +87,16 @@ struct NowPlayingView: View {
                     )
                     .padding(.horizontal, 4)
 
-                    Text("\(formatTime(player.currentTime)) / \(formatTime(player.duration))  ·  \(progressPercent) %")
-                        .font(.caption2)
-                        .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.75))
-                        .frame(maxWidth: .infinity)
+                    HStack {
+                        Text(formatTime(player.currentTime))
+                        Spacer()
+                        Text("\(progressPercent) %")
+                        Spacer()
+                        Text("-" + formatTime(max(player.duration - player.currentTime, 0)))
+                    }
+                    .font(.caption2)
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.75))
 
                     HStack(spacing: 24) {
                         Button { } label: { Image(systemName: "shuffle") }

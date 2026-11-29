@@ -24,7 +24,7 @@ struct ContentView: View {
         .accentColor(.musicRed)
         .onReceive(library.$tracks) { player.setPlaylist($0) }
         .safeAreaInset(edge: .bottom) { miniPlayer }
-        .sheet(isPresented: $showNowPlaying) { NowPlayingView() }
+        .fullScreenCover(isPresented: $showNowPlaying) { NowPlayingView() }
     }
 
     private var miniPlayer: some View {
