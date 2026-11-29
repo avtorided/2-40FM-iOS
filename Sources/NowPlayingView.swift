@@ -12,14 +12,15 @@ struct NowPlayingView: View {
 
     var body: some View {
         ZStack {
-            ArtworkBackgroundView(track: player.current)
             LinearGradient(
-                colors: [Color(hue: 0.52, saturation: 0.28, brightness: 0.16),
-                         Color(hue: 0.92, saturation: 0.30, brightness: 0.10)],
+                colors: [Color(hue: 0.52, saturation: 0.28, brightness: 0.16).opacity(0.85),
+                         Color(hue: 0.92, saturation: 0.30, brightness: 0.10).opacity(0.85)],
                 startPoint: .top,
                 endPoint: .bottom
             )
             .ignoresSafeArea()
+            ArtworkBackgroundView(track: player.current)
+                .opacity(0.5)
 
             ScrollView {
                 VStack(spacing: 16) {
@@ -29,7 +30,7 @@ struct NowPlayingView: View {
                         }
                         .buttonStyle(.borderless)
                         Spacer()
-                        Text("2:40 FM v38.0.10")
+                        Text("2:40 FM v38.1.0.11")
                             .font(.headline)
                             .foregroundStyle(.white.opacity(0.8))
                         Spacer()
@@ -44,7 +45,7 @@ struct NowPlayingView: View {
                         PlaylistCapsuleView()
 
                         ZStack {
-                            ArtworkView(track: track, size: min(380, UIScreen.main.bounds.width - 40))
+                            ArtworkView(track: track, size: min(340, UIScreen.main.bounds.width - 48))
                             HStack(spacing: 0) {
                                 Color.clear
                                     .contentShape(Rectangle())
@@ -66,6 +67,8 @@ struct NowPlayingView: View {
                                     color: .white.opacity(0.75)
                                 )
                             }
+                            .frame(maxWidth: .infinity)
+                            .layoutPriority(1)
                             Spacer(minLength: 4)
                             MetalVisualizerView(state: player.visualizer, height: 20)
                                 .frame(width: 40, height: 20, alignment: .center)

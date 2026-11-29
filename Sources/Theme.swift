@@ -51,13 +51,21 @@ struct ArtworkBackgroundView: View {
 
     var body: some View {
         Group {
-            if let data = track?.artworkData, let image = UIImage(data: data) {
+            if let data = track?.blurredArtworkData ?? track?.artworkData, let image = UIImage(data: data) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
-                    .blur(radius: 55)
-                    .opacity(0.32)
-                    .scaleEffect(1.35)
+                    .opacity(0.4)
+                    .scaleEffect(1.2)
+            } else if let track {
+                LinearGradient(
+                    colors: [Color(hue: track.hue, saturation: 0.7, brightness: 0.6),
+                             Color(hue: (track.hue + 0.4).truncatingRemainder(dividingBy: 1), saturation: 0.6, brightness: 0.3)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .blur(radius: 30)
+                .opacity(0.35)
             } else {
                 Color.clear
             }

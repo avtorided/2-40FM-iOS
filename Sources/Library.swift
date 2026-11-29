@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import CoreImage
 import UIKit
 import UniformTypeIdentifiers
 
@@ -114,10 +115,23 @@ final class Library: ObservableObject {
                 } else if item.commonKey == .commonKeyArtist, let value = item.value as? String {
                     result.artist = value
                 } else if item.commonKey == .commonKeyArtwork {
+                    var image: UIImage?
                     if let data = item.value as? Data {
                         result.artworkData = data
-                    } else if let image = item.value as? UIImage {
-                        result.artworkData = image.pngData()
+                        image = UIImage(data: data)
+                    } else if let uiImage = item.value as? UIImage {
+                        image = uiImage
+                        result.artworkData = uiImage.pngData()
+                    } else if let data = item.dataValue {
+                        result.artworkData = data
+                        image = UIImage(data: data)
+                    }
+                    if let image, let ci = CIImage(image: image) {
+                        let blurred = ci.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 22])
+                        let context = CIContext()
+                        if let cg = context.createCGImage(blurred, from: ci.extent) {
+                            result.blurredArtworkData = UIImage(cgImage: cg).pngData()
+                        }
                     }
                 }
             }
