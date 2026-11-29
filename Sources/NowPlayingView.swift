@@ -21,46 +21,49 @@ struct NowPlayingView: View {
             .ignoresSafeArea()
 
             VStack(spacing: 14) {
-                HStack {
-                    Spacer()
-                    Button { showSettings = true } label: {
-                        Image(systemName: "gearshape.fill")
-                            .foregroundStyle(.white.opacity(0.9))
-                    }
-                    .buttonStyle(.borderless)
-                }
-                .padding(.horizontal, 4)
+                Text("2:40 FM v38.1.0.6")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.75))
 
                 if let track = player.current {
-                    ArtworkView(track: track, size: min(330, UIScreen.main.bounds.width - 56))
-                        .shadow(radius: 22, y: 10)
-
-                    VStack(spacing: 5) {
-                        HStack(spacing: 8) {
-                            Spacer()
-                            VStack(spacing: 2) {
-                                Text(track.title)
-                                    .font(.title3.bold())
-                                    .lineLimit(1)
-                                Text(track.artist ?? "Без исполнителя")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.white.opacity(0.7))
-                                    .lineLimit(1)
-                            }
-                            VisualizerView(levels: player.levels, height: 30)
-                                .frame(width: 56)
-                            Spacer()
+                    ZStack {
+                        ArtworkView(track: track, size: min(330, UIScreen.main.bounds.width - 56))
+                        HStack(spacing: 0) {
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .onTapGesture(count: 2) { player.seek(to: player.currentTime - 5) }
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .onTapGesture(count: 2) { player.seek(to: player.currentTime + 5) }
                         }
+                    }
+                    .shadow(radius: 20, y: 10)
+
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            MarqueeText(text: track.title, font: .title3.bold(), color: .white)
+                            MarqueeText(
+                                text: track.artist ?? "Без исполнителя",
+                                font: .subheadline,
+                                color: .white.opacity(0.7)
+                            )
+                        }
+                        Spacer(minLength: 4)
+                        VisualizerView(levels: player.levels, height: 18)
+                            .frame(width: 30, height: 18, alignment: .bottom)
+                    }
+                    .padding(.horizontal, 4)
+
+                    HStack {
                         Text("\(formatTime(player.duration)) • \(player.audioInfo)")
                             .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.6))
+                            .foregroundStyle(.white.opacity(0.7))
                             .lineLimit(1)
+                        Spacer(minLength: 0)
                     }
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 10)
-                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                     ProgressBar(
                         value: Binding(
@@ -76,44 +79,21 @@ struct NowPlayingView: View {
                     Text("\(formatTime(player.currentTime)) / \(formatTime(player.duration))  ·  \(progressPercent) %")
                         .font(.caption2)
                         .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .frame(maxWidth: .infinity)
 
                     HStack(spacing: 24) {
-                        Button { } label: {
-                            Image(systemName: "shuffle")
-                        }
-                        Button { player.previous() } label: {
-                            Image(systemName: "backward.fill").font(.title2)
-                        }
+                        Button { } label: { Image(systemName: "shuffle") }
+                        Button { player.previous() } label: { Image(systemName: "backward.fill").font(.title2) }
                         Button { player.toggle() } label: {
                             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                                 .font(.system(size: 42))
                         }
-                        Button { player.next() } label: {
-                            Image(systemName: "forward.fill").font(.title2)
-                        }
-                        Button { } label: {
-                            Image(systemName: "airplayaudio").font(.title3)
-                        }
+                        Button { player.next() } label: { Image(systemName: "forward.fill").font(.title2) }
+                        Button { } label: { Image(systemName: "airplayaudio").font(.title3) }
                     }
                     .buttonStyle(.borderless)
                     .foregroundStyle(.white)
-
-                    HStack(spacing: 10) {
-                        Image(systemName: "speaker.fill").font(.caption2)
-                        ProgressBar(
-                            value: Binding(
-                                get: { Double(player.volume) },
-                                set: { player.volume = Float($0) }
-                            ),
-                            range: 0...1,
-                            color: .white,
-                            height: 10
-                        )
-                        Image(systemName: "speaker.wave.3.fill").font(.caption2)
-                    }
-                    .foregroundStyle(.white.opacity(0.85))
-                    .padding(.horizontal, 4)
 
                     Button { showSettings = true } label: {
                         HStack {
@@ -141,6 +121,6 @@ struct NowPlayingView: View {
             .padding(.vertical, 10)
         }
         .sheet(isPresented: $showSettings) { SpeedView() }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium])
     }
 }

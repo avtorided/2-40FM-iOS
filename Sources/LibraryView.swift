@@ -1,86 +1,100 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct LibraryView: View {
     @EnvironmentObject var library: Library
     @EnvironmentObject var player: PlayerEngine
-    @State private var showImporter = false
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showImporter = false
+    @State private var filter = 0
 
     var body: some View {
         NavigationStack {
-            Group {
-                if library.tracks.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "music.note.list")
-                            .font(.system(size: 44))
-                            .foregroundStyle(.secondary)
-                        Text("В папке 2:40 FM пока нет mp3")
-                            .font(.headline)
-                        Text("Открой «Файлы» → «Обзор» → «Местоположения» → 2:40 FM и положи туда треки. Либо нажми «Добавить».")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Picker("Раздел", selection: $filter) {
+                        Text("Все").tag(0)
+                        Text("Композиции").tag(1)
                     }
-                } else {
-                    List {
-                        ForEach(Array(library.tracks.enumerated()), id: \.element.id) { index, track in
-                            Button {
-                                player.play(track)
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Text("\(index + 1)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 18, alignment: .trailing)
-                                    ArtworkView(track: track, size: 44)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(track.title)
-                                            .lineLimit(1)
-                                        if let artist = track.artist {
-                                            Text(artist)
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(1)
+                    .pickerStyle(.segmented)
+
+                    if library.tracks.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "music.note.list")
+                                .font(.system(size: 44))
+                                .foregroundStyle(.secondary)
+                            Text("В папке 2:40 FM пока нет mp3")
+                                .font(.headline)
+                            Text("Файлы → Обзор → Местоположения → 2:40 FM. Или нажми «+» и выбери файлы/папку.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 60)
+                    } else {
+                        Text("Недавно добавленные")
+                            .font(.title3.bold())
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 14) {
+                                ForEach(Array(library.tracks.prefix(10))) { track in
+                                    Button { player.play(track) } label: {
+                                        VStack(alignment: .leading, spacing: 6) {
+                                            ArtworkView(track: track, size: 110)
+                                            MarqueeText(text: track.title, font: .caption.weight(.semibold))
                                         }
                                     }
-                                    Spacer()
-                                    if let duration = track.duration {
-                                        Text(formatTime(duration))
-                                            .font(.caption)
-                                            .monospacedDigit()
-                                            .foregroundStyle(.secondary)
-                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
-                            .contentShape(Rectangle())
-                            .buttonStyle(.plain)
                         }
+
+                        Text("Композиции")
+                            .font(.title3.bold())
+
+                        LazyVStack(spacing: 0) {
+                            ForEach(library.tracks) { track in
+                                Button { player.play(track) } label: {
+                                    HStack(spacing: 12) {
+                                        ArtworkView(track: track, size: 46)
+                                        VStack(alignment: .leading, spacing: 0) {
+                                            MarqueeText(text: track.title, font: .body.weight(.semibold))
+                                            MarqueeText(
+                                                text: track.artist ?? "Без исполнителя",
+                                                font: .caption,
+                                                color: .secondary
+                                            )
+                                        }
+                                        Spacer(minLength: 6)
+                                        if let duration = track.duration {
+                                            Text(formatTime(duration))
+                                                .font(.caption)
+                                                .monospacedDigit()
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    .padding(.vertical, 8)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                Divider().padding(.leading, 58)
+                            }
+                        }
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
-                    .listStyle(.plain)
                 }
+                .padding()
             }
             .navigationTitle("Библиотека")
             .toolbar {
-                Button {
-                    showImporter = true
-                } label: {
+                Button { showImporter = true } label: {
                     Image(systemName: "plus")
                 }
             }
-            .fileImporter(
-                isPresented: $showImporter,
-                allowedContentTypes: [UTType.mp3, UTType.folder],
-                allowsMultipleSelection: true
-            ) { result in
-                switch result {
-                case .success(let urls):
+            .sheet(isPresented: $showImporter) {
+                DocumentPicker(isPresented: $showImporter) { urls in
                     Task {
                         for url in urls { await library.addMP3(from: url) }
                     }
-                case .failure(let error):
-                    library.lastError = "Импорт: \(error.localizedDescription)"
                 }
             }
             .task { await library.rescan() }
