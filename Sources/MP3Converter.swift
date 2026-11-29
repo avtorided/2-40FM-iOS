@@ -125,12 +125,12 @@ enum MP3Converter {
         if let title {
             var payload = Data([0])
             payload.append(Data(title.utf8))
-            frames.append(frame("TIT2", payload))
+            frames.append(frame("TIT2", payload: payload))
         }
         if let artist {
             var payload = Data([0])
             payload.append(Data(artist.utf8))
-            frames.append(frame("TPE1", payload))
+            frames.append(frame("TPE1", payload: payload))
         }
         if let artwork {
             var payload = Data([0])
@@ -138,7 +138,7 @@ enum MP3Converter {
             payload.append(3)   // front cover
             payload.append(0)   // description terminator
             payload.append(artwork)
-            frames.append(frame("APIC", payload))
+            frames.append(frame("APIC", payload: payload))
         }
         guard !frames.isEmpty else { return mp3 }
 
