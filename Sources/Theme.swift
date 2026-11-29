@@ -22,52 +22,35 @@ struct ArtworkView: View {
                     .resizable()
                     .scaledToFill()
             } else {
-                ZStack {
-                    LinearGradient(
-                        colors: [
-                            Color(hue: hue, saturation: 0.78, brightness: 0.95),
-                            Color(hue: (hue + 0.12).truncatingRemainder(dividingBy: 1), saturation: 0.85, brightness: 0.62)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    Image(systemName: "music.note")
-                        .font(.system(size: size * 0.38, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.9))
-                }
+                Image("ArtworkPlaceholder")
+                    .resizable()
+                    .scaledToFill()
             }
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.12, style: .continuous))
     }
-
-    private var hue: Double {
-        track?.hue ?? 0.98
-    }
 }
 
 struct ArtworkBackgroundView: View {
-    let data: Data?
-    let hue: Double
+    let track: Track?
 
     var body: some View {
         Group {
-            if let data, let image = UIImage(data: data) {
+            if let data = track?.artworkData, let image = UIImage(data: data) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
-                    .opacity(0.35)
             } else {
-                LinearGradient(
-                    colors: [Color(hue: hue, saturation: 0.7, brightness: 0.6),
-                             Color(hue: (hue + 0.4).truncatingRemainder(dividingBy: 1), saturation: 0.6, brightness: 0.3)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .opacity(0.25)
+                Image("ArtworkPlaceholder")
+                    .resizable()
+                    .scaledToFill()
             }
         }
-        .frame(width: ScreenMetrics.contentWidth)
+        .frame(width: ScreenMetrics.contentWidth, height: ScreenMetrics.contentHeight)
+        .clipped()
+        .blur(radius: 10)
+        .opacity(0.45)
         .allowsHitTesting(false)
     }
 }

@@ -19,120 +19,124 @@ struct NowPlayingView: View {
                 endPoint: .bottom
             )
             .ignoresSafeArea()
-            ArtworkBackgroundView(
-                data: player.blurredArtworkData ?? player.current?.artworkData,
-                hue: player.current?.hue ?? 0.98
-            )
-            .opacity(0.5)
 
-            ScrollView {
-                VStack(spacing: 16) {
-                    HStack {
-                        Button { dismiss() } label: {
-                            Image(systemName: "chevron.down").font(.title3)
-                        }
-                        .buttonStyle(.borderless)
-                        Spacer()
-                        Text("2:40 FM v38.1.0.13")
-                            .font(.headline)
-                            .foregroundStyle(.white.opacity(0.8))
-                        Spacer()
-                        Button { showSettings = true } label: {
-                            Image(systemName: "gearshape.fill").font(.title3)
-                        }
-                        .buttonStyle(.borderless)
+            ArtworkBackgroundView(track: player.current)
+
+            VStack(spacing: 12) {
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.down").font(.title3)
                     }
-                    .foregroundStyle(.white)
-
-                    if let track = player.current {
-                        PlaylistCapsuleView()
-
-                        ZStack {
-                            ArtworkView(track: track, size: min(340, ScreenMetrics.contentWidth - 48))
-                            HStack(spacing: 0) {
-                                Color.clear
-                                    .contentShape(Rectangle())
-                                    .onTapGesture(count: 2) { player.seek(to: player.currentTime - 5) }
-                                Color.clear
-                                    .contentShape(Rectangle())
-                                    .onTapGesture(count: 2) { player.seek(to: player.currentTime + 5) }
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .shadow(radius: 22, y: 10)
-
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                MarqueeText(text: track.title, font: .title.bold(), color: .white)
-                                MarqueeText(
-                                    text: track.artist ?? "Без исполнителя",
-                                    font: .headline,
-                                    color: .white.opacity(0.75)
-                                )
-                            }
-                            .frame(maxWidth: .infinity)
-                            .layoutPriority(1)
-                            Spacer(minLength: 4)
-                            MetalVisualizerView(state: player.visualizer, height: 20)
-                                .frame(width: 40, height: 20, alignment: .center)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .clipped()
-                        .padding(.horizontal, 4)
-
-                        Text("\(formatTime(player.duration)) • \(player.audioInfo)")
-                            .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.8))
-                            .frame(maxWidth: .infinity)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 10)
-                            .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                        ProgressBar(
-                            value: Binding(get: { player.currentTime }, set: { player.seek(to: $0) }),
-                            range: 0...max(player.duration, 1),
-                            color: .white,
-                            height: 12
-                        )
-                        .padding(.horizontal, 4)
-
-                        HStack {
-                            Text(formatTime(player.currentTime))
-                            Spacer()
-                            Text("\(progressPercent) %")
-                            Spacer()
-                            Text("-" + formatTime(max(player.duration - player.currentTime, 0)))
-                        }
-                        .font(.subheadline)
-                        .monospacedDigit()
+                    .buttonStyle(.borderless)
+                    Spacer()
+                    Text("2:40 FM v38.1.0.14")
+                        .font(.headline)
                         .foregroundStyle(.white.opacity(0.8))
-
-                        HStack(spacing: 26) {
-                            Button { } label: { Image(systemName: "shuffle") }
-                            Button { player.previous() } label: { Image(systemName: "backward.fill").font(.title2) }
-                            Button { player.toggle() } label: {
-                                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 46))
-                            }
-                            Button { player.next() } label: { Image(systemName: "forward.fill").font(.title2) }
-                            Button { player.cycleRepeat() } label: {
-                                Image(systemName: player.repeatMode == .one ? "repeat.1" : "repeat")
-                                    .opacity(player.repeatMode == .off ? 0.7 : 1)
-                            }
-                        }
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(.white)
-                    } else {
-                        Spacer(minLength: 200)
-                        Text("Выбери трек в библиотеке")
-                            .font(.headline)
-                            .foregroundStyle(.white.opacity(0.8))
+                    Spacer()
+                    Button { showSettings = true } label: {
+                        Image(systemName: "gearshape.fill").font(.title3)
                     }
+                    .buttonStyle(.borderless)
                 }
+                .foregroundStyle(.white)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+
+                if let track = player.current {
+                    PlaylistCapsuleView()
+                        .padding(.horizontal, 16)
+
+                    ZStack {
+                        ArtworkView(track: track, size: ScreenMetrics.contentWidth)
+                        HStack(spacing: 0) {
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .onTapGesture(count: 2) { player.seek(to: player.currentTime - 5) }
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .onTapGesture(count: 2) { player.seek(to: player.currentTime + 5) }
+                        }
+                    }
+                    .frame(width: ScreenMetrics.contentWidth, height: ScreenMetrics.contentWidth)
+                    .shadow(radius: 18, y: 8)
+
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            MarqueeText(text: track.title, font: .title.bold(), color: .white)
+                            MarqueeText(
+                                text: track.artist ?? "Без исполнителя",
+                                font: .headline,
+                                color: .white.opacity(0.75)
+                            )
+                        }
+                        .frame(maxWidth: .infinity)
+                        .layoutPriority(1)
+                        MetalVisualizerView(state: player.visualizer, height: 20)
+                            .frame(width: 40, height: 20, alignment: .center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+                    .padding(.horizontal, 16)
+
+                    Text("\(formatTime(player.duration)) • \(player.audioInfo)")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .frame(maxWidth: .infinity)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(.horizontal, 16)
+
+                    ProgressBar(
+                        value: Binding(get: { player.currentTime }, set: { player.seek(to: $0) }),
+                        range: 0...max(player.duration, 1),
+                        color: .white,
+                        height: 12
+                    )
+                    .padding(.horizontal, 16)
+
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        Text(formatTime(player.currentTime))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("\(progressPercent) %")
+                            .frame(maxWidth: .infinity, alignment: .center)
+                        Text("-" + formatTime(max(player.duration - player.currentTime, 0)))
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.8))
+                    .padding(.horizontal, 16)
+                    .frame(height: 24)
+
+                    HStack(spacing: 0) {
+                        Button { } label: { Image(systemName: "shuffle").font(.title2) }
+                        Button { player.previous() } label: { Image(systemName: "backward.fill").font(.title2) }
+                        Button { player.toggle() } label: {
+                            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                                .font(.system(size: 36))
+                        }
+                        Button { player.next() } label: { Image(systemName: "forward.fill").font(.title2) }
+                        Button { player.cycleRepeat() } label: {
+                            Image(systemName: player.repeatMode == .one ? "repeat.1" : "repeat")
+                                .font(.title2)
+                                .opacity(player.repeatMode == .off ? 0.7 : 1)
+                        }
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 60)
+                    .padding(.horizontal, 16)
+                } else {
+                    Spacer()
+                    Text("Выбери трек в библиотеке")
+                        .font(.headline)
+                        .foregroundStyle(.white.opacity(0.8))
+                    Spacer()
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .sheet(isPresented: $showSettings) { SpeedView() }
     }

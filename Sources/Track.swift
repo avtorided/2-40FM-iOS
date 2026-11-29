@@ -10,7 +10,6 @@ struct Track: Identifiable, Hashable {
     var artist: String?
     var duration: TimeInterval?
     var artworkData: Data?
-    var blurredArtworkData: Data?
 
     init(url: URL) {
         self.url = url

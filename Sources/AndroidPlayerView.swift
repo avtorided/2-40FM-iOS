@@ -25,13 +25,12 @@ struct AndroidPlayerView: View {
             )
             .ignoresSafeArea()
 
-            ScrollView {
-                VStack(spacing: 16) {
+            VStack(spacing: 16) {
                     HStack {
                         Button { dismiss() } label: { Image(systemName: "chevron.down") }
                         .buttonStyle(.borderless)
                         Spacer()
-                        Text("2:40 FM v38.1.0.13")
+                        Text("2:40 FM v38.1.0.14")
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.6))
                         Spacer()
@@ -131,9 +130,8 @@ struct AndroidPlayerView: View {
                             .foregroundStyle(.white.opacity(0.85))
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
         }
         .sheet(isPresented: $showSettings) { SpeedView() }
     }

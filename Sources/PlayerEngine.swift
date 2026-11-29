@@ -1,7 +1,6 @@
 import Foundation
 import AVFoundation
 import AudioToolbox
-import CoreImage
 import MediaPlayer
 import UIKit
 import Combine
@@ -28,7 +27,6 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var duration: TimeInterval = 0
     @Published private(set) var current: Track?
     @Published private(set) var audioInfo = "MP3"
-    @Published private(set) var blurredArtworkData: Data?
     let visualizer = VisualizerState()
     @Published private(set) var playlistIndex = 0
     @Published private(set) var playlistCount = 0
@@ -295,7 +293,6 @@ final class PlayerEngine: ObservableObject {
             currentTime = 0
             lastReportedSecond = -1
             lastError = nil
-            prepareBlurredArtwork(for: track)
             refreshPlaylistInfo()
             updateNowPlaying()
         } catch {
@@ -443,28 +440,6 @@ final class PlayerEngine: ObservableObject {
         var size = UInt32(MemoryLayout<UInt32>.size)
         guard AudioFileGetProperty(fileID, kAudioFilePropertyBitRate, &size, &bitrate) == noErr else { return nil }
         return Int(bitrate) / 1000
-    }
-
-    private func prepareBlurredArtwork(for track: Track) {
-        blurredArtworkData = nil
-        guard let data = track.artworkData else { return }
-        Task.detached(priority: .utility) {
-            guard let image = UIImage(data: data), let ci = CIImage(image: image) else { return }
-            // Урезаем края ~25 %, затем размываем всего на 10 px и растягиваем на экран.
-            let extent = ci.extent
-            let crop = CGRect(
-                x: extent.origin.x + extent.width * 0.125,
-                y: extent.origin.y + extent.height * 0.125,
-                width: extent.width * 0.75,
-                height: extent.height * 0.75
-            )
-            let blurred = ci.cropped(to: crop)
-                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 10])
-            let context = CIContext()
-            guard let cg = context.createCGImage(blurred, from: crop) else { return }
-            let png = UIImage(cgImage: cg).pngData()
-            await MainActor.run { self.blurredArtworkData = png }
-        }
     }
 
     private func configureSession() {
