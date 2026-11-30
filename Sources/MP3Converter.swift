@@ -24,13 +24,6 @@ enum MP3ConversionError: LocalizedError {
 enum MP3Converter {
     static let bitrates = [128, 144, 160, 176, 192, 224, 240, 256, 296, 320]
 
-    /// LAME (MPEG-1 Layer III) понимает только стандартные значения CBR.
-    private static let validBitrates = [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
-
-    private static func nearestBitrate(_ requested: Int) -> Int32 {
-        Int32(validBitrates.min { abs($0 - requested) < abs($1 - requested) } ?? 192)
-    }
-
     static func convertM4AToMP3(_ source: URL, bitrate: Int) async throws -> URL {
         let file: AVAudioFile
         do {
@@ -54,7 +47,7 @@ enum MP3Converter {
         lame_set_in_samplerate(lame, 44100)
         lame_set_out_samplerate(lame, 44100)
         lame_set_num_channels(lame, 2)
-        lame_set_brate(lame, Self.nearestBitrate(bitrate))
+        lame_set_brate(lame, Int32(bitrate))
         lame_set_quality(lame, 2)
         lame_init_params(lame)
         defer { lame_close(lame) }
@@ -101,14 +94,9 @@ enum MP3Converter {
             throw MP3ConversionError.invalidLameOutput(mp3.count)
         }
 
-        // 2) Пишем ID3; если Core Audio не примет тегированный файл — откатываемся к чистому MP3.
+        // 2) Пишем ID3v2.3. AVAudioFile иногда режет валидные ID3 — здесь его уже не используем.
         let tagged = addID3(to: mp3, title: title, artist: artist, artwork: artwork)
-        do {
-            try tagged.write(to: destination)
-            _ = try AVAudioFile(forReading: destination)
-        } catch {
-            try? mp3.write(to: destination)
-        }
+        try tagged.write(to: destination)
         return destination
     }
 
@@ -150,24 +138,33 @@ enum MP3Converter {
         return result
     }
 
+    /// ID3v2.3 с encoding=0 — ISO-8859-1; всё, что вне диапазона, заменяем на '?'.
+    private static func latin1(_ text: String) -> String {
+        String(text.unicodeScalars.map { scalar in
+            scalar.value < 256 ? Character(scalar) : "?"
+        })
+    }
+
     private static func addID3(to mp3: Data, title: String?, artist: String?, artwork: Data?) -> Data {
         var frames = Data()
         if let title {
             var payload = Data([0])
-            payload.append(Data(title.utf8))
+            payload.append(Data(latin1(title).utf8))
             frames.append(frame("TIT2", payload: payload))
         }
         if let artist {
             var payload = Data([0])
-            payload.append(Data(artist.utf8))
+            payload.append(Data(latin1(artist).utf8))
             frames.append(frame("TPE1", payload: payload))
         }
         if let artwork {
+            // APIC требует, чтобы MIME соответствовал данным: приводим обложку к JPEG.
+            let jpeg = UIImage(data: artwork)?.jpegData(compressionQuality: 0.9) ?? artwork
             var payload = Data([0])
             payload.append(Data("image/jpeg\0".utf8))
             payload.append(3)   // front cover
             payload.append(0)   // description terminator
-            payload.append(artwork)
+            payload.append(jpeg)
             frames.append(frame("APIC", payload: payload))
         }
         guard !frames.isEmpty else { return mp3 }
