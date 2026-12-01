@@ -86,8 +86,23 @@ struct LibraryView: View {
             }
             .navigationTitle("Библиотека")
             .toolbar {
-                Button { showImporter = true } label: {
-                    Image(systemName: "plus")
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        ForEach(Library.SortMode.allCases, id: \.self) { mode in
+                            Button {
+                                library.sortMode = mode
+                            } label: {
+                                Label(mode.rawValue, systemImage: library.sortMode == mode ? "checkmark" : "")
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "arrow.up.arrow.down")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showImporter = true } label: {
+                        Image(systemName: "plus")
+                    }
                 }
             }
             .sheet(isPresented: $showImporter) {

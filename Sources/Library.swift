@@ -5,6 +5,16 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class Library: ObservableObject {
+    enum SortMode: String, CaseIterable {
+        case modificationDate = "По дате изменения"
+        case creationDate = "По дате создания"
+        case duration = "По длительности"
+        case title = "По названию"
+    }
+
+    @Published var sortMode: SortMode = .modificationDate {
+        didSet { sortTracks() }
+    }
     @Published private(set) var tracks: [Track] = []
     @Published private(set) var lastScan: Date?
     @Published var lastError: String?
@@ -28,7 +38,25 @@ final class Library: ObservableObject {
             enriched.append(await loadMetadata(for: track))
         }
         tracks = enriched
+        sortTracks()
         lastScan = Date()
+    }
+
+    private func sortTracks() {
+        let fm = FileManager.default
+        func attribute(_ url: URL, _ key: FileAttributeKey) -> Date? {
+            try? fm.attributesOfItem(atPath: url.path)[key] as? Date
+        }
+        switch sortMode {
+        case .modificationDate:
+            tracks.sort { (attribute($0.url, .modificationDate) ?? .distantPast) > (attribute($1.url, .modificationDate) ?? .distantPast) }
+        case .creationDate:
+            tracks.sort { (attribute($0.url, .creationDate) ?? .distantPast) > (attribute($1.url, .creationDate) ?? .distantPast) }
+        case .duration:
+            tracks.sort { ($0.duration ?? 0) > ($1.duration ?? 0) }
+        case .title:
+            tracks.sort { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        }
     }
 
     /// DTS Apple: папка приложения появляется в «Файлах», только если в Documents есть хотя бы один файл.
@@ -61,23 +89,11 @@ final class Library: ObservableObject {
                 }
             } else {
                 let ext = url.pathExtension.lowercased()
-                if ext == "m4a" {
-                    let bitrate = UserDefaults.standard.integer(forKey: "m4aBitrate")
-                    let converted = try await MP3Converter.convertM4AToMP3(url, bitrate: bitrate)
-                    let destination = try copyToDocuments(converted, overwrite: true)
-                    do {
-                        _ = try AVAudioFile(forReading: destination)
-                    } catch {
-                        lastError = "Сконвертированный файл не читается: \(error.localizedDescription)"
-                        try? FileManager.default.removeItem(at: destination)
-                    }
-                } else {
-                    guard ext == "mp3" else {
-                        lastError = "Нужен MP3/M4A-файл или папка с ними"
-                        return
-                    }
-                    try copyToDocuments(url)
+                guard ext == "mp3" || ext == "m4a" else {
+                    lastError = "Нужен MP3/M4A-файл или папка с ними"
+                    return
                 }
+                try copyToDocuments(url)
             }
             await rescan()
         } catch {

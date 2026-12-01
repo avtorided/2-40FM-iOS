@@ -1,28 +1,53 @@
 import SwiftUI
 
-/// Верхняя капсула: читает «плоские» часы в TimelineView 60 раз в секунду и открывает плейлист по тапу.
+/// Верхняя капсула: кольцевой прогресс плейлиста слева, время + следующий трек в центре, счётчик справа.
 struct PlaylistCapsuleView: View {
     @EnvironmentObject var player: PlayerEngine
     @State private var showPlaylist = false
 
     var body: some View {
         TimelineView(.animation) { _ in
-            VStack(spacing: 2) {
-                Text("\(player.playlistIndex)/\(player.playlistCount) • \(player.clock.playlistPercent) % • -\(formatTime(player.clock.playlistRemaining))")
-                    .font(.caption2.weight(.semibold))
-                MarqueeText(
-                    text: "Следующий трек: \(player.nextTrackTitle)",
-                    font: .caption2,
-                    color: .white.opacity(0.8),
-                    alignment: .center
-                )
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle()
+                        .stroke(Color.white.opacity(0.18), lineWidth: 4)
+                    Circle()
+                        .trim(from: 0, to: max(0.001, CGFloat(player.clock.playlistPercent) / 100))
+                        .stroke(Color.musicRed, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text("\(player.clock.playlistPercent) %")
+                        .font(.caption2.weight(.bold))
+                        .monospacedDigit()
+                }
+                .frame(width: 48, height: 48)
+
+                VStack(spacing: 2) {
+                    Text("-" + formatTime(player.clock.playlistRemaining))
+                        .font(.caption2.weight(.semibold))
+                        .monospacedDigit()
+                        .frame(maxWidth: .infinity)
+                    MarqueeText(
+                        text: "Следующий трек: \(player.nextTrackTitle)",
+                        font: .caption2,
+                        color: .white.opacity(0.8),
+                        alignment: .center
+                    )
+                    .frame(maxWidth: .infinity)
+                    .layoutPriority(1)
+                }
                 .frame(maxWidth: .infinity)
-                .layoutPriority(1)
+
+                ZStack {
+                    Circle().fill(Color.yellow)
+                    Text("\(player.playlistIndex)/\(player.playlistCount)")
+                        .font(.caption2.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.black)
+                }
+                .frame(width: 48, height: 48)
             }
-            .frame(maxWidth: .infinity)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
             .background(.white.opacity(0.09), in: Capsule())
             .contentShape(Capsule())
             .onTapGesture { showPlaylist = true }
@@ -50,8 +75,7 @@ struct PlaylistView: View {
                         }
                         Spacer()
                         if track == player.current {
-                            Image(systemName: "waveform")
-                                .foregroundStyle(Color.musicRed)
+                            Image(systemName: "waveform").foregroundStyle(Color.musicRed)
                         }
                     }
                 }

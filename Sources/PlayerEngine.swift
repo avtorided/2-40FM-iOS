@@ -9,11 +9,6 @@ enum RepeatMode: String {
     case off, all, one
 }
 
-enum CardTheme: String, CaseIterable {
-    case twoFortyFM = "2:40 FM"
-    case android236 = "Android 2.3.6"
-}
-
 /// Разделяемый между аудиопотоком и основным актором счётчик обновлений FFT.
 private final class LevelBox {
     var lastUpdate: TimeInterval = 0
@@ -36,16 +31,10 @@ final class PlayerEngine: ObservableObject {
     let clock = PlaybackClock()
 
     var tracks: [Track] { playlist }
-    @Published var repeatMode: RepeatMode = .off
     @Published var loopA: TimeInterval?
     @Published var loopB: TimeInterval?
-    static let m4aBitrates = [128, 144, 160, 176, 192, 224, 240, 256, 296, 320]
-
-    @Published var m4aBitrate: Int {
-        didSet { UserDefaults.standard.set(m4aBitrate, forKey: "m4aBitrate") }
-    }
-    @Published var cardTheme: CardTheme {
-        didSet { UserDefaults.standard.set(cardTheme.rawValue, forKey: "cardTheme") }
+    @Published var repeatMode: RepeatMode {
+        didSet { UserDefaults.standard.set(repeatMode.rawValue, forKey: "repeatMode") }
     }
     @Published var volume: Float = 1.0 {
         didSet { engine.mainMixerNode.volume = volume }
@@ -71,10 +60,8 @@ final class PlayerEngine: ObservableObject {
     init() {
         let savedSpeed = UserDefaults.standard.float(forKey: "playbackSpeed")
         speed = (0.5...2.0).contains(savedSpeed) ? savedSpeed : 1.0
-        let savedTheme = UserDefaults.standard.string(forKey: "cardTheme") ?? ""
-        cardTheme = CardTheme(rawValue: savedTheme) ?? .twoFortyFM
-        let savedBitrate = UserDefaults.standard.integer(forKey: "m4aBitrate")
-        m4aBitrate = Self.m4aBitrates.contains(savedBitrate) ? savedBitrate : 192
+        let savedRepeat = UserDefaults.standard.string(forKey: "repeatMode") ?? ""
+        repeatMode = RepeatMode(rawValue: savedRepeat) ?? .off
 
         configureSession()
         setupEngine()
@@ -230,7 +217,30 @@ final class PlayerEngine: ObservableObject {
 
     func setPlaylist(_ tracks: [Track]) {
         playlist = tracks
+        restoreLastTrackIfNeeded()
         refreshPlaylistInfo()
+    }
+
+    private func restoreLastTrackIfNeeded() {
+        guard current == nil,
+              let savedName = UserDefaults.standard.string(forKey: "lastTrackName"),
+              let track = playlist.first(where: { $0.url.lastPathComponent == savedName }) else { return }
+        do {
+            let audioFile = try AVAudioFile(forReading: track.url)
+            file = audioFile
+            duration = Double(audioFile.length) / audioFile.processingFormat.sampleRate
+            audioInfo = makeInfo(for: track, sampleRate: audioFile.processingFormat.sampleRate)
+            current = track
+            currentTime = min(UserDefaults.standard.double(forKey: "lastPosition"), duration)
+        } catch {
+            // Трек исчез — просто не восстанавливаем.
+        }
+    }
+
+    private func persistState() {
+        guard let current else { return }
+        UserDefaults.standard.set(current.url.lastPathComponent, forKey: "lastTrackName")
+        UserDefaults.standard.set(currentTime, forKey: "lastPosition")
     }
 
     private func playlistTotals() -> (index: Int, total: TimeInterval, elapsed: TimeInterval, remaining: TimeInterval, percent: Int) {
@@ -314,6 +324,7 @@ final class PlayerEngine: ObservableObject {
             lastReportedSecond = -1
             lastError = nil
             refreshPlaylistInfo()
+            persistState()
             updateNowPlaying()
         } catch {
             lastError = "Не удалось открыть трек: \(error.localizedDescription)"
@@ -422,6 +433,7 @@ final class PlayerEngine: ObservableObject {
         if second != lastReportedSecond {
             lastReportedSecond = second
             refreshPlaylistInfo()
+            persistState()
             updateNowPlaying()
         }
     }

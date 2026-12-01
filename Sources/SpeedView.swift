@@ -59,21 +59,6 @@ struct SpeedView: View {
                     Divider()
 
                     VStack(spacing: 8) {
-                        Text("Тема карточки воспроизведения").font(.headline)
-                        Picker("Тема", selection: Binding(
-                            get: { player.cardTheme },
-                            set: { player.cardTheme = $0 }
-                        )) {
-                            ForEach(CardTheme.allCases, id: \.self) { theme in
-                                Text(theme.rawValue).tag(theme)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                    }
-
-                    Divider()
-
-                    VStack(spacing: 8) {
                         Text("Повтор").font(.headline)
                         Picker("Повтор", selection: Binding(
                             get: { player.repeatMode },
@@ -99,25 +84,6 @@ struct SpeedView: View {
                         Text("A: \(player.loopA.map { formatTime($0) } ?? "—")   B: \(player.loopB.map { formatTime($0) } ?? "—")")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                    }
-
-                    Divider()
-
-                    VStack(spacing: 8) {
-                        Text("M4A → MP3").font(.headline)
-                        Picker("Битрейт", selection: Binding(
-                            get: { player.m4aBitrate },
-                            set: { player.m4aBitrate = $0 }
-                        )) {
-                            ForEach(PlayerEngine.m4aBitrates, id: \.self) { rate in
-                                Text("\(rate) кБит/с").tag(rate)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        Text("44.1 кГц, ID3 и обложка сохраняются. Для кодирования MP3 нужен LAME (framework/static lib).")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
                     }
 
                     Text("Тон меняется вместе со скоростью автоматически — отдельный слайдер тональности убран.")
