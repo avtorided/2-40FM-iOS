@@ -147,9 +147,9 @@ struct NowPlayingView: View {
                     Spacer()
                 }
                 }
-                .frame(maxWidth: .infinity)
+                .frame(width: ScreenMetrics.contentWidth)
+                .clipped()
                 .padding(.top, 16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .sheet(isPresented: $showSettings) { SpeedView() }
     }

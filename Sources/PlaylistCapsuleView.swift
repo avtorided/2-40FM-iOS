@@ -19,7 +19,7 @@ struct PlaylistCapsuleView: View {
                         .font(.caption2.weight(.bold))
                         .monospacedDigit()
                 }
-                .frame(width: 48, height: 48)
+                .frame(width: 44, height: 44)
 
                 VStack(spacing: 2) {
                     Text("-" + formatTime(player.clock.playlistRemaining))
@@ -36,7 +36,7 @@ struct PlaylistCapsuleView: View {
                     .frame(maxWidth: .infinity)
                     .layoutPriority(1)
                 }
-                .frame(width: ScreenMetrics.contentWidth - 132)
+                .frame(width: ScreenMetrics.contentWidth - 120)
 
                 ZStack {
                     Circle().fill(Color.yellow)
@@ -45,7 +45,7 @@ struct PlaylistCapsuleView: View {
                         .monospacedDigit()
                         .foregroundStyle(.black)
                 }
-                .frame(width: 48, height: 48)
+                .frame(width: 44, height: 44)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)

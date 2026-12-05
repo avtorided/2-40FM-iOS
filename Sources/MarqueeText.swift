@@ -10,10 +10,13 @@ struct MarqueeText: View {
     var fontSize: CGFloat = 12
 
     @State private var offset: CGFloat = 0
+    @State private var waitTicks = 0
     private let timer = Timer.publish(every: 0.02, on: .main, in: .common).autoconnect()
 
     private var textWidth: CGFloat {
-        NSString(string: text).size(withAttributes: [.font: UIFont.systemFont(ofSize: fontSize)]).width + 4
+        NSString(string: text).size(withAttributes: [
+            .font: UIFont.systemFont(ofSize: fontSize + 2, weight: .semibold)
+        ]).width + 8
     }
 
     /// 0.25 pt / 0.02 s = 12.5 pt/s ≈ 1.38 символа при 9 pt/символ.
@@ -29,15 +32,20 @@ struct MarqueeText: View {
                 .offset(x: offset)
                 .frame(width: geo.size.width, alignment: needsScroll ? .leading : alignment)
                 .clipped()
-                .onAppear { offset = needsScroll ? geo.size.width : 0 }
-                .onChange(of: text) { _ in offset = needsScroll ? geo.size.width : 0 }
+                .onAppear { offset = 0; waitTicks = 0 }
+                .onChange(of: text) { _ in offset = 0; waitTicks = 0 }
                 .onReceive(timer) { _ in
                     guard needsScroll else {
                         offset = 0
                         return
                     }
+                    if waitTicks < 40 {
+                        waitTicks += 1
+                        return
+                    }
                     if offset <= -(textWidth + 24) {
                         offset = geo.size.width
+                        waitTicks = 0
                     } else {
                         offset -= step
                     }
