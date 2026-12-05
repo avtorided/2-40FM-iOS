@@ -30,12 +30,13 @@ struct PlaylistCapsuleView: View {
                         text: "Следующий трек: \(player.nextTrackTitle)",
                         font: .caption2,
                         color: .white.opacity(0.8),
-                        alignment: .center
+                        alignment: .center,
+                        fontSize: 10
                     )
                     .frame(maxWidth: .infinity)
                     .layoutPriority(1)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(width: ScreenMetrics.contentWidth - 132)
 
                 ZStack {
                     Circle().fill(Color.yellow)
@@ -70,8 +71,8 @@ struct PlaylistView: View {
                     HStack(spacing: 12) {
                         ArtworkView(track: track, size: 42)
                         VStack(alignment: .leading, spacing: 2) {
-                            MarqueeText(text: track.title, font: .subheadline.weight(.semibold))
-                            MarqueeText(text: track.artist ?? "Без исполнителя", font: .caption, color: .secondary)
+                            MarqueeText(text: track.title, font: .subheadline.weight(.semibold), fontSize: 15)
+                            MarqueeText(text: track.artist ?? "Без исполнителя", font: .caption, color: .secondary, fontSize: 12)
                         }
                         Spacer()
                         if track == player.current {

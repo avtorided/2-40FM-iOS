@@ -9,7 +9,7 @@ struct DocumentPicker: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let picker = UIDocumentPickerViewController(
-            forOpeningContentTypes: [UTType.mp3, UTType.folder, UTType.mpeg4Audio],
+            forOpeningContentTypes: [UTType.mp3, UTType.folder, UTType.mpeg4Audio, UTType("com.apple.m4a-audio") ?? UTType.audio],
             asCopy: true
         )
         picker.allowsMultipleSelection = true

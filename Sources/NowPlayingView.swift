@@ -66,11 +66,12 @@ struct NowPlayingView: View {
 
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 8) {
-                            MarqueeText(text: track.title, font: .title.bold(), color: .white)
+                            MarqueeText(text: track.title, font: .title.bold(), color: .white, fontSize: 24)
                             MarqueeText(
                                 text: track.artist ?? "Без исполнителя",
                                 font: .headline,
-                                color: .white.opacity(0.75)
+                                color: .white.opacity(0.75),
+                                fontSize: 17
                             )
                         }
                         .frame(maxWidth: .infinity)

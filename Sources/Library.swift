@@ -134,7 +134,7 @@ final class Library: ObservableObject {
 
         var found: [Track] = []
         for case let url as URL in enumerator {
-            guard url.pathExtension.lowercased() == "mp3" else { continue }
+            guard ["mp3", "m4a"].contains(url.pathExtension.lowercased()) else { continue }
             found.append(Track(url: url))
         }
         found.sort { $0.fileName.localizedStandardCompare($1.fileName) == .orderedAscending }

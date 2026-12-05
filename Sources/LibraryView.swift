@@ -40,7 +40,7 @@ struct LibraryView: View {
                                     Button { player.play(track) } label: {
                                         VStack(alignment: .leading, spacing: 6) {
                                             ArtworkView(track: track, size: 110)
-                                            MarqueeText(text: track.title, font: .caption.weight(.semibold))
+                                            MarqueeText(text: track.title, font: .caption.weight(.semibold), fontSize: 12)
                                         }
                                     }
                                     .buttonStyle(.plain)
@@ -57,11 +57,12 @@ struct LibraryView: View {
                                     HStack(spacing: 12) {
                                         ArtworkView(track: track, size: 46)
                                         VStack(alignment: .leading, spacing: 0) {
-                                            MarqueeText(text: track.title, font: .body.weight(.semibold))
+                                            MarqueeText(text: track.title, font: .body.weight(.semibold), fontSize: 17)
                                             MarqueeText(
                                                 text: track.artist ?? "Без исполнителя",
                                                 font: .caption,
-                                                color: .secondary
+                                                color: .secondary,
+                                                fontSize: 12
                                             )
                                         }
                                         Spacer(minLength: 6)

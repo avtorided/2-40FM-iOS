@@ -1,22 +1,27 @@
 import SwiftUI
 
-/// Бегущая строка: если текст не помещается, стартует от правого края и уходит влево.
+/// Бегущая строка: стартует у правого края, скорость ~1.38 символа/с.
 struct MarqueeText: View {
     let text: String
     let font: Font
     var color: Color = .primary
     var alignment: Alignment = .leading
+    /// Размер шрифта только для точного измерения ширины текста.
+    var fontSize: CGFloat = 12
 
     @State private var offset: CGFloat = 0
     private let timer = Timer.publish(every: 0.02, on: .main, in: .common).autoconnect()
 
     private var textWidth: CGFloat {
-        CGFloat(text.count) * 9
+        NSString(string: text).size(withAttributes: [.font: UIFont.systemFont(ofSize: fontSize)]).width + 4
     }
+
+    /// 0.25 pt / 0.02 s = 12.5 pt/s ≈ 1.38 символа при 9 pt/символ.
+    private var step: CGFloat { 0.25 }
 
     var body: some View {
         GeometryReader { geo in
-            let needsScroll = textWidth > geo.size.width - 4
+            let needsScroll = textWidth > geo.size.width - 2
             Text(text)
                 .font(font)
                 .foregroundStyle(color)
@@ -34,12 +39,12 @@ struct MarqueeText: View {
                     if offset <= -(textWidth + 24) {
                         offset = geo.size.width
                     } else {
-                        offset -= 0.7
+                        offset -= step
                     }
                 }
         }
         .frame(minWidth: 0, maxWidth: .infinity)
-        .frame(height: 30)
+        .frame(height: max(24, fontSize + 10))
         .clipped()
     }
 }
